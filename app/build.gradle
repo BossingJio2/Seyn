@@ -1,8 +1,0 @@
-plugins { id 'com.android.application' }
-android {
- namespace 'com.seyn.music'
- compileSdk 35
- defaultConfig { applicationId 'com.seyn.music'; minSdk 26; targetSdk 34; versionCode 3; versionName '3.0.0' }
- compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
-}
-dependencies { testImplementation 'junit:junit:4.13.2' }
