@@ -11,11 +11,11 @@ public final class Spotify {
  public static final String REDIRECT="com.seyn.music://callback";
  private static final String SCOPES="user-read-private user-read-playback-state user-modify-playback-state user-read-currently-playing user-library-read user-library-modify playlist-read-private playlist-read-collaborative";
  private final SharedPreferences prefs;
- private String token="",refresh=""; private long expires=0,backoff=0;
+ private volatile String token=""; private String refresh=""; private long expires=0,backoff=0;
  public Spotify(Context c){prefs=c.getSharedPreferences("spotify_config",Context.MODE_PRIVATE);}
  public String client(){return prefs.getString("client","");}
  public synchronized void configure(String id){if(!id.equals(client())){logout();prefs.edit().putString("client",id).apply();}}
- public synchronized boolean connected(){return !token.isEmpty();}
+ public boolean connected(){return !token.isEmpty();}
  public synchronized void logout(){token="";refresh="";expires=0;backoff=0;prefs.edit().remove("state").remove("verifier").remove("auth_time").apply();}
  public synchronized Uri authorize(){if(!Pkce.clientId(client()))throw new IllegalStateException("Enter your Spotify Client ID first.");String state=Pkce.random(),v=Pkce.random();prefs.edit().putString("state",state).putString("verifier",v).putLong("auth_time",System.currentTimeMillis()).commit();
  return Uri.parse("https://accounts.spotify.com/authorize").buildUpon().appendQueryParameter("client_id",client()).appendQueryParameter("response_type","code").appendQueryParameter("redirect_uri",REDIRECT).appendQueryParameter("code_challenge_method","S256").appendQueryParameter("code_challenge",Pkce.challenge(v)).appendQueryParameter("state",state).appendQueryParameter("scope",SCOPES).build();}
