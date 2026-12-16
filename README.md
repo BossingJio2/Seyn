@@ -1,29 +1,30 @@
-# Seyn
+# Seyn v0.2.0
 
-A music-first desktop browser with a Brave-inspired workflow and an original interface. Seyn is an independent Electron/Chromium application, not affiliated with Brave or any streaming service.
+A dedicated YouTube Music desktop browser with a Brave-inspired workflow and original interface. Seyn is an independent Electron/Chromium application, not affiliated with Brave, Google or YouTube.
 
 ## Features
-- Native isolated music tabs for YouTube Music, Spotify, SoundCloud, Apple Music, Bandcamp, Deezer and Radio Garden.
-- Provider-specific search, music-only HTTPS navigation, back/forward/reload, favorites, dark/light UI, persistent service sessions.
-- Toggleable privacy shields blocking a small, built-in list of known tracking/advertising domains; blocked request counter.
-- Background tabs remain loaded when switching; per-tab mute and best-effort HTML media play/pause. Provider playback controls remain available.
+- Starts directly in the official YouTube Music web experience.
+- Native Chromium tabs, search for songs/artists/albums, Home, Explore, Library, Liked songs, History and Playlists shortcuts.
+- Only music.youtube.com and accounts.google.com are allowed as top-level pages. Streaming assets may load from other hosts as required.
+- Back/forward/reload, local favorites, dark/light interface, persistent Google session where supported.
+- Toggleable privacy shields using a small built-in domain list; blocked-request counter.
+- Background tabs remain loaded when switching, per-tab mute and best-effort media play/pause. Native YouTube Music playback controls remain available.
 - No app telemetry. Site permissions and downloads are denied by default. Clear site data from settings.
 
 ## Run on Windows
-Install Node.js 24 LTS (or a version supported by the dependencies), then run in the repository folder:
+Install Node.js 24 LTS, then run in the repository folder:
 
     npm install
     npm run check
     npm start
 
-Build unsigned Windows installer and portable executable:
+Build an unsigned Windows installer and portable executable:
 
     npm run dist
 
-The output is in dist/. Windows may display a SmartScreen warning for unsigned executables. This is a desktop project, not a GitHub Pages website.
+Output is in dist/. GitHub Actions also builds both executables and uploads the Seyn-Windows artifact. Windows may display a SmartScreen warning for unsigned executables. This is a desktop project, not a GitHub Pages website.
 
 ## Limitations
-Seyn opens the actual music sites rather than extracting their streams or bypassing DRM, authentication, paywalls, or subscriptions. Electron does not ship the Widevine CDM by default; protected playback and sign-in can fail, particularly Spotify/Apple Music or Google authentication. The external-browser control is provided for unsupported pages. The shields are a domain-based filter, not Brave's full ad-blocking engine, and cannot guarantee ad-free playback. Background audio is subject to service and OS restrictions; closing a tab or application stops its audio. The app UI has not been validated on Windows at initial commit. No mobile build is provided.
+Seyn opens the real YouTube Music site rather than extracting streams or bypassing DRM, authentication, paywalls or subscriptions. Google may reject embedded browser sign-in; protected playback may fail. Use the external-browser control when necessary. Privacy shields are a domain-based filter, not Brave's full ad-blocking engine, and do not guarantee ad-free playback. Features such as lyrics, queues, audio/video mode and offline playback depend on the official service, your region and account plan. Background audio depends on the service and OS; closing the app or music tab stops playback. No mobile build is provided.
 
-## License
-No third-party music content is bundled. Music services retain their own terms and rights.
+No third-party music content is bundled.
