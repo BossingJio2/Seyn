@@ -4,7 +4,7 @@ Seyn is a modified GPL-3.0 derivative of [ReChord](https://github.com/dabestakoh
 
 ## Seyn build
 
-Android 8+, ARM64. GitHub Actions builds a debug-key-signed production variant for testing; APK artifact: Seyn-Android. Build with JDK 17, Android SDK 37, NDK 27 and CMake 3.22.1: generate a local debug keystore at ci-debug.keystore, then run ./gradlew :app:assembleProdRelease -PbitchordArm64Only=true -Pbitchord.bundleWear=false. CI keys are ephemeral, so uninstalling older test builds may be necessary. Device playback and third-party services require verification. No guarantee that all source-side tracking or advertisements are absent. Original upstream documentation below may refer to upstream packages, releases and signing.
+Android 8+, ARM64. GitHub Actions builds a debug-key-signed production variant for testing; APK artifact: Seyn-Android. Build with JDK 17, Android SDK 37.1 (plus SDK 36 for shared modules), NDK 27 and CMake 3.22.1: generate a local debug keystore at ci-debug.keystore, then run ./gradlew :app:assembleProdRelease -PbitchordArm64Only=true -Pbitchord.bundleWear=false. CI keys are ephemeral, so uninstalling older test builds may be necessary. Device playback and third-party services require verification. No guarantee that all source-side tracking or advertisements are absent. Original upstream documentation below may refer to upstream packages, releases and signing.
 
 ---
 

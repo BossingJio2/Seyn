@@ -63,6 +63,7 @@ android {
     namespace = "com.music.bitchord"
     // InnerTubeX's AAR requires compiling against 37; targetSdk (runtime behaviour) stays 36.
     compileSdk = 37
+    compileSdkMinor = 1 // SDK repository publishes android-37.1, not android-37.
 
     defaultConfig {
         // Its own id, so the TV app is a separate install from the phone app

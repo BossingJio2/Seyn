@@ -61,22 +61,11 @@ jobs:
           set -euo pipefail
           SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           if [ ! -x "$SDKMANAGER" ]; then SDKMANAGER="$(command -v sdkmanager)"; fi
-          # Android 37 may only be published on a preview channel on this runner.
-          "$SDKMANAGER" --channel=3 --list > "$RUNNER_TEMP/android-sdk-packages.txt"
-          grep -E 'platforms;android-(36|37)|cmdline-tools;latest' "$RUNNER_TEMP/android-sdk-packages.txt" || true
-          "$SDKMANAGER" --channel=3 --install "platforms;android-36" "ndk;27.0.12077973" "cmake;3.22.1"
-          if [ ! -f "$ANDROID_HOME/platforms/android-37/android.jar" ]; then
-            if ! "$SDKMANAGER" --channel=3 --install "platforms;android-37"; then
-              echo "::warning::Refreshing command-line tools before retrying API 37"
-              "$SDKMANAGER" --channel=3 --install "cmdline-tools;latest"
-              SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
-              "$SDKMANAGER" --channel=3 --list > "$RUNNER_TEMP/android-sdk-packages.txt"
-              grep -E 'platforms;android-(37|CinnamonBun)' "$RUNNER_TEMP/android-sdk-packages.txt" || true
-              "$SDKMANAGER" --channel=3 --install "platforms;android-37"
-            fi
-          fi
-          test -f "$ANDROID_HOME/platforms/android-37/android.jar"
+          # Use the exact stable package identifier exposed by SDK Manager.
+          "$SDKMANAGER" --channel=0 --install "platforms;android-36" "platforms;android-37.1" "ndk;27.0.12077973" "cmake;3.22.1"
+          test -f "$ANDROID_HOME/platforms/android-37.1/android.jar"
           test -f "$ANDROID_HOME/platforms/android-36/android.jar"
+          echo "Verified Android SDK 36 and 37.1"
       - name: Set local defaults and test signing
         run: |
           printf 'STATS_API_URL=\n' > local.properties
