@@ -513,22 +513,22 @@ private fun androidx.compose.foundation.lazy.LazyListScope.itemsIndexedShelves(
     }
 }
 
-/** A personal note for her. The actual music actions remain the existing routes. */
+/** Friendly rotating music and encouragement cards; browse and radio routes are unchanged. */
 private data class SeynNote(val label: String, val title: String, val message: String)
 
 private val seynNotes = listOf(
-    SeynNote("JUST FOR YOU", "Made with you in mind.", "A little corner of the world, filled with music and made especially for you."),
-    SeynNote("A LITTLE REMINDER", "You are enough.", "Even on days when you feel like you haven't done enough."),
-    SeynNote("YOUR QUIET PLACE", "Rest is a good thing.", "You don't have to figure everything out today. Enjoy a song or two."),
-    SeynNote("FROM JIO", "A song for your smile.", "I hope something here makes your day a little brighter."),
-    SeynNote("ONE SONG AT A TIME", "Let the music hold you.", "When words feel too heavy, let a melody say the rest."),
-    SeynNote("SLOW MORNINGS", "Take your sweet time.", "No rush, no pressure. Your own pace is more than okay."),
-    SeynNote("LITTLE JOYS", "Here's to your happiness.", "May your day be full of small reasons to smile."),
-    SeynNote("AFTER HOURS", "For the quiet moments.", "A soft song, a deep breath, and a little kindness for yourself."),
-    SeynNote("A NOTE FROM ME", "I'm rooting for you.", "On your good days, your tired days, and everything in between. — Jio"),
-    SeynNote("YOUR SOUNDTRACK", "The day is yours.", "Pick the music that feels like you, and make this moment your own."),
-    SeynNote("A LITTLE MAGIC", "Keep being you.", "There is something lovely about the way you are, even when you don't see it."),
-    SeynNote("SEYN / WITH CARE", "Find your own frequency.", "A little softer, a little happier, and always at your own pace."),
+    SeynNote("GOOD VIBES", "Find your frequency.", "A little louder. A little freer. Enjoy the music."),
+    SeynNote("A LITTLE REMINDER", "One day at a time.", "You don't have to finish everything today. Small steps count."),
+    SeynNote("TAKE FIVE", "Rest is productive, too.", "Take a break, grab a snack, and play something you like."),
+    SeynNote("TODAY'S MOOD", "Good songs, good energy.", "A little music can make an ordinary day feel better."),
+    SeynNote("KEEP GOING", "Progress over perfection.", "Every small win is still a win."),
+    SeynNote("SLOW MORNINGS", "At your own pace.", "No rush. Some days are made for slow songs."),
+    SeynNote("LITTLE JOYS", "Make time for fun.", "Even a busy day deserves a favorite song."),
+    SeynNote("AFTER HOURS", "Time to unwind.", "Turn down the stress and turn up the playlist."),
+    SeynNote("GOOD COMPANY", "Music for every mood.", "Happy, tired, focused, or just bored — there's a song for that."),
+    SeynNote("YOUR SOUNDTRACK", "Today, your way.", "Pick a song that matches your energy, or changes it."),
+    SeynNote("PLOT TWIST", "You deserve a break.", "Yes, even if your to-do list disagrees."),
+    SeynNote("STAY CURIOUS", "Discover something new.", "Your next favorite song might be one tap away."),
 )
 
 @Composable
