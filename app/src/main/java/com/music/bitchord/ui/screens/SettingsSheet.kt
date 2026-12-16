@@ -144,6 +144,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -415,6 +416,7 @@ fun SettingsScreen(
     ) {
         SettingsPageTitle(stringResource(section?.title ?: R.string.settings))
         if (section == null) {
+            if (!searching) SeynSettingsIdentity(version)
             SearchField(
                 query = searchQuery,
                 onQueryChange = { searchQuery = it },
@@ -615,7 +617,7 @@ fun SettingsScreen(
                     }
                 }
             }
-            SupportDeveloperGroup(search)
+            // Upstream support links are retained in Open-source notices.
         }
 
         // Its own group rather than rows bolted onto the two above, because a
@@ -2120,7 +2122,7 @@ fun SettingsScreen(
                         icon = SfIcons.Download,
                         title = exportTitle,
                         onClick = {
-                            runCatching { export.launch("rechord-diagnostics.txt") }
+                            runCatching { export.launch("seyn-diagnostics.txt") }
                                 .onFailure { Toast.makeText(context, reportError, Toast.LENGTH_SHORT).show() }
                         },
                     )
@@ -3227,7 +3229,7 @@ private fun bitPerfectSubtitle(mode: BitPerfectMode, status: BitPerfectOutput.St
 
 // ---- Building blocks --------------------------------------------------------
 
-internal val GroupShape = RoundedCornerShape(14.dp)
+internal val GroupShape = RoundedCornerShape(22.dp)
 internal val GROUP_INSET = 16.dp
 internal val ROW_INSET = 16.dp
 internal val ICON_SIZE = 22.dp
@@ -3894,9 +3896,31 @@ private fun SettingsCategoryList(localOnly: Boolean = false, onOpen: (SettingsCa
 }
 
 private const val SUPPORT_DEVELOPER_URL = "https://buymeacoffee.com/dabestakoh"
-private const val REPO_URL = "https://github.com/dabestakoh/ReChord"
+private const val REPO_URL = "https://github.com/BossingJio2/Seyn"
 private const val LICENSE_URL = "$REPO_URL/blob/main/LICENSE"
 private const val NOTICE_URL = "$REPO_URL/blob/main/NOTICE"
+
+@Composable
+private fun SeynSettingsIdentity(version: String) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = GROUP_INSET, vertical = 12.dp)
+            .clip(RoundedCornerShape(24.dp))
+            .background(Brush.linearGradient(listOf(Color(0xFF35224F), Color(0xFF69418D))))
+            .padding(18.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(painterResource(R.drawable.ic_logo), contentDescription = "Seyn", tint = Color(0xFFD4B3FF), modifier = Modifier.size(52.dp))
+        Spacer(Modifier.width(12.dp))
+        Column {
+            Text("seyn.", style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.ExtraBold), color = Color.White)
+            Text("Find your frequency", style = MaterialTheme.typography.bodyMedium, color = Color(0xFFE7D4FF))
+            Spacer(Modifier.height(4.dp))
+            Text("Version $version", style = MaterialTheme.typography.labelSmall, color = Color(0xFFE7D4FF))
+        }
+    }
+}
 
 @Composable
 private fun SettingsColophon(version: String, onOpenCredits: () -> Unit) {
@@ -3916,7 +3940,7 @@ private fun SettingsColophon(version: String, onOpenCredits: () -> Unit) {
     Text(
         text = buildAnnotatedString {
             val build = com.music.bitchord.BuildConfig.BUILD_NUMBER
-            append("ReChord $version${if (build.isEmpty()) "" else " (b$build)"}  ·  ")
+            append("Seyn $version${if (build.isEmpty()) "" else " (b$build)"}  ·  ")
             withLink(LinkAnnotation.Url(REPO_URL, linkStyles, safeOpen)) { append("GitHub") }
             append("  ·  ")
             withLink(LinkAnnotation.Url(LICENSE_URL, linkStyles, safeOpen)) { append("GPL-3.0") }

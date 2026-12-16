@@ -38,18 +38,18 @@ private val DarkColors = darkColorScheme(
     onTertiary = Color.Black,
     tertiaryContainer = Color(0xFF1C1C1E),
     onTertiaryContainer = Color.White,
-    background = Color.Black,
-    onBackground = Color.White,
+    background = Color(0xFF110D17),
+    onBackground = Color(0xFFF8F3FF),
     surface = Color(0xFF151019),
     onSurface = Color.White,
     surfaceVariant = Color(0xFF281D35),
-    onSurfaceVariant = Color(0xFF8E8E93),
+    onSurfaceVariant = Color(0xFFC4B6D3),
     surfaceContainerLowest = Color.Black,
     surfaceContainerLow = Color(0xFF0D0D0F),
     surfaceContainer = Color(0xFF21182D),
-    surfaceContainerHigh = Color(0xFF1C1C1E),
-    surfaceContainerHighest = Color(0xFF242426),
-    outline = Color(0xFF2C2C2E),
+    surfaceContainerHigh = Color(0xFF2B213A),
+    surfaceContainerHighest = Color(0xFF362943),
+    outline = Color(0xFF49375B),
 )
 
 // Pure black on OLED panels while preserving readable outlines and on-surface text.
@@ -78,18 +78,18 @@ private val LightColors = lightColorScheme(
     onTertiary = Color.White,
     tertiaryContainer = Color(0xFFF2F2F7),
     onTertiaryContainer = Color.Black,
-    background = Color.White,
-    onBackground = Color.Black,
+    background = Color(0xFFFBF8FE),
+    onBackground = Color(0xFF271B34),
     surface = Color(0xFFF7F7F9),
     onSurface = Color.Black,
-    surfaceVariant = Color(0xFFF2F2F7),
-    onSurfaceVariant = Color(0xFF6E6E73),
+    surfaceVariant = Color(0xFFF0E8F7),
+    onSurfaceVariant = Color(0xFF685A77),
     surfaceContainerLowest = Color.White,
     surfaceContainerLow = Color(0xFFF7F7F9),
     surfaceContainer = Color(0xFFF2F2F7),
     surfaceContainerHigh = Color(0xFFECECF0),
     surfaceContainerHighest = Color(0xFFE5E5EA),
-    outline = Color(0xFFE5E5EA),
+    outline = Color(0xFFD9CBE8),
 )
 
 /**
@@ -127,7 +127,7 @@ val SFProDisplay = FontFamily(
  * measure against and follow the same trend.
  */
 private val BitChordTypography = Typography(
-    displayLarge = TextStyle(fontWeight = FontWeight.W800, fontSize = 34.sp, letterSpacing = (-0.5).sp),
+    displayLarge = TextStyle(fontWeight = FontWeight.W800, fontSize = 36.sp, letterSpacing = (-0.8).sp),
     headlineLarge = TextStyle(fontWeight = FontWeight.W800, fontSize = 30.sp, letterSpacing = (-0.4).sp),
     headlineMedium = TextStyle(fontWeight = FontWeight.W700, fontSize = 22.sp, letterSpacing = (-0.25).sp),
     titleLarge = TextStyle(fontWeight = FontWeight.W700, fontSize = 20.sp, letterSpacing = (-0.2).sp),
@@ -136,7 +136,7 @@ private val BitChordTypography = Typography(
     bodyMedium = TextStyle(fontWeight = FontWeight.W400, fontSize = 14.sp, letterSpacing = 0.3.sp),
     labelMedium = TextStyle(fontWeight = FontWeight.W600, fontSize = 12.sp, letterSpacing = 0.25.sp),
     labelSmall = TextStyle(fontWeight = FontWeight.W600, fontSize = 11.sp, letterSpacing = 0.3.sp),
-).withFamily(SFProDisplay)
+).withFamily(FontFamily.SansSerif)
 
 /**
  * SF Pro Display as the app first shipped it, before [SFProDisplay] moved every

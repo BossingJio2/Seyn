@@ -4016,12 +4016,22 @@ private fun BitChordApp(
                         selectedMoodGenre == null && selectedTab == TAB_HOME
                     ) {
                         {
-                            Icon(
-                                painter = androidx.compose.ui.res.painterResource(R.drawable.ic_logo),
-                                contentDescription = "ReChord",
-                                tint = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.size(36.dp),
-                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    painter = androidx.compose.ui.res.painterResource(R.drawable.ic_logo),
+                                    contentDescription = "Seyn",
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(30.dp),
+                                )
+                                Spacer(Modifier.width(5.dp))
+                                Text(
+                                    text = "seyn.",
+                                    style = MaterialTheme.typography.headlineMedium.copy(
+                                        fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold,
+                                    ),
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                            }
                         }
                     } else null,
                     // Only on the Search tab itself, not on anything pushed over it.

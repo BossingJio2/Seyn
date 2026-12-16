@@ -2,6 +2,10 @@
 
 Seyn is a modified GPL-3.0 derivative of [ReChord](https://github.com/dabestakoh/ReChord) by @dabestakoh, based on [BitChord](https://github.com/kushagrasinghx/BitChord). Pinned upstream commit: f598392eecd1138bda115b505931a0dcbfaed4bc. Original copyright, credits and notices follow below. See LICENSE and NOTICE. Seyn is independent and not affiliated with any music service.
 
+## Seyn identity
+
+Original Seyn wordmark and frequency mark, discovery card with Explore/Radio actions, redesigned settings, dedicated open-source notices, lavender navigation accents and system sans typography. Upstream playback, queue, audio and library logic are retained.
+
 ## Seyn build
 
 Android 8+, ARM64. GitHub Actions builds a debug-key-signed production variant for testing; APK artifact: Seyn-Android. Build with JDK 17, Android SDK 37.1 (plus SDK 36 for shared modules), NDK 27 and CMake 3.22.1: generate a local debug keystore at ci-debug.keystore, then run ./gradlew :app:assembleProdRelease -PbitchordArm64Only=true -Pbitchord.bundleWear=false. CI keys are ephemeral, so uninstalling older test builds may be necessary. Device playback and third-party services require verification. No guarantee that all source-side tracking or advertisements are absent. Original upstream documentation below may refer to upstream packages, releases and signing.

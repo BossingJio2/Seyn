@@ -69,6 +69,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
@@ -324,6 +325,12 @@ fun HomeScreen(
                 // Reserve the feed's original breathing room while the wordmark
                 // lives in the top bar beside the account avatar.
                 item(key = "home-header-space") { Spacer(Modifier.height(72.dp)) }
+                item(key = "seyn-frequency") {
+                    SeynFrequencyCard(
+                        onExplore = onExploreClick,
+                        onRadio = onRadioClick,
+                    )
+                }
                 if (replayYear != null) {
                     item(key = "home-replay-year") {
                         Row(
@@ -500,6 +507,45 @@ private fun androidx.compose.foundation.lazy.LazyListScope.itemsIndexedShelves(
     }
     if (moodPosition == shelves.size && onMoodClick != null) {
         item(key = "find-your-mood") { FindYourMoodShelf(onMoodClick, onMoodsShowAll) }
+    }
+}
+
+/** Original Seyn discovery card; routes to the existing browse and radio screens. */
+@Composable
+private fun SeynFrequencyCard(onExplore: (() -> Unit)?, onRadio: (() -> Unit)?) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = PAGE_GUTTER, vertical = 8.dp)
+            .clip(RoundedCornerShape(26.dp))
+            .background(Brush.linearGradient(listOf(Color(0xFF34204E), Color(0xFF6336A0), Color(0xFF814671))))
+            .padding(20.dp),
+    ) {
+        Text("S E Y N   /   D I S C O V E R", style = MaterialTheme.typography.labelSmall, color = Color(0xFFEBD8FF))
+        Spacer(Modifier.height(10.dp))
+        Text("Find your frequency.", style = MaterialTheme.typography.displayLarge, color = Color.White)
+        Spacer(Modifier.height(6.dp))
+        Text("A little louder. A little freer.", style = MaterialTheme.typography.bodyMedium, color = Color(0xFFEFE1FF))
+        if (onExplore != null || onRadio != null) {
+            Spacer(Modifier.height(16.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (onExplore != null) {
+                    androidx.compose.material3.Button(
+                        onClick = onExplore,
+                        colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFFF0DFFF), contentColor = Color(0xFF34204E),
+                        ),
+                    ) { Text("Explore music") }
+                }
+                if (onRadio != null) {
+                    androidx.compose.material3.OutlinedButton(
+                        onClick = onRadio,
+                        colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFC8A4F2)),
+                    ) { Text("Radio") }
+                }
+            }
+        }
     }
 }
 

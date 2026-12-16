@@ -1784,7 +1784,7 @@
     <string name="detail_mesh_background_subtitle">Use Now Playing\'s multi-color artwork mesh behind album and artist pages</string>
     <string name="support_developer">Support the developer</string>
     <string name="support_developer_subtitle">Buy me a coffee</string>
-    <string name="credits">Credits</string>
+    <string name="credits">Open-source notices</string>
     <!-- Google Drive backup (DriveBackupScreen) -->
     <string name="drive_backup_title">Google Drive backup</string>
     <string name="drive_backup_unavailable">Google Drive backup needs Google Play services, which this device doesn\'t have.</string>
