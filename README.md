@@ -2,6 +2,10 @@
 
 Seyn is a modified GPL-3.0 derivative of [ReChord](https://github.com/dabestakoh/ReChord) by @dabestakoh, based on [BitChord](https://github.com/kushagrasinghx/BitChord). Pinned upstream commit: f598392eecd1138bda115b505931a0dcbfaed4bc. Original copyright, credits and notices follow below. See LICENSE and NOTICE. Seyn is independent and not affiliated with any music service.
 
+## Windows edition
+
+An independent Windows x64 installer is built by the [Seyn Windows EXE workflow](https://github.com/BossingJio2/Seyn/actions/workflows/seyn-windows.yml). Source is imported into `pc/` from the GPL-3.0 desktop upstream, with separate application identity and the same friendly discovery messages. Android builds remain separate. The Windows installer is unsigned unless signing is configured. Listen Together and authenticated add-ons require configured service endpoints; device playback requires testing.
+
 ## Dynamic discovery
 
 The home card rotates twelve locally stored friendly music and encouragement messages every 12 seconds with manual next and pause controls, and respects reduced-motion settings. No network calls or tracking are added by the note feature. Original upstream copyright and attribution remain intact.

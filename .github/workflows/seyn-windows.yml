@@ -1,0 +1,101 @@
+name: Seyn Windows EXE
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'pc/**'
+      - 'pc-tools/**'
+      - '.github/workflows/seyn-windows.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: seyn-windows-main
+  cancel-in-progress: true
+jobs:
+  source:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      commit: ${{ steps.import.outputs.commit }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Import and customize pinned desktop source
+        id: import
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ ! -f pc/desktop/package.json ]; then
+            git remote add pc-upstream https://github.com/TeamBitChord/BitChord-PC.git
+            git fetch --depth=1 --no-tags pc-upstream 4fa90c32383839963c84ea8b2722350d0571f32e
+            test "$(git rev-parse FETCH_HEAD)" = "4fa90c32383839963c84ea8b2722350d0571f32e"
+            mkdir -p pc
+            git archive FETCH_HEAD | tar -x -C pc
+            test -f pc/LICENSE
+            python3 pc-tools/brand.py
+            git add pc
+            git -c user.name='Seyn source import' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Import pinned BitChord PC source and apply Seyn Windows identity"
+            git push origin HEAD:main
+          fi
+          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+  windows:
+    needs: source
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: pc
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.source.outputs.commit }}
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: pc/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: pc/pnpm-lock.yaml
+      - name: Install locked desktop dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Generate original Seyn Windows icons
+        run: pnpm --filter @bitchord/desktop icon
+      - name: Typecheck desktop and renderer
+        run: |
+          pnpm --filter @bitchord/desktop typecheck
+          pnpm --filter @bitchord/app typecheck
+      - name: Prepare native audio build
+        run: npx --yes node-gyp install
+      - name: Build native desktop player
+        env:
+          VITE_PARTY_SERVER_URL: ${{ vars.SEYN_PARTY_SERVER_URL || 'https://party.example.com' }}
+          BITCHORD_ADDON_AUTH_URL: ${{ vars.SEYN_ADDON_AUTH_URL }}
+        run: pnpm --filter @bitchord/desktop build:app
+      - name: Verify WASAPI engine
+        run: test -f desktop/out/wasapi_exclusive.node
+      - name: Package independent Windows installer
+        working-directory: pc/desktop
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: pnpm exec electron-builder --win nsis --x64 --publish never
+      - name: Verify installer and checksum
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          files=(desktop/release/Seyn-*-win-x64.exe)
+          test "${#files[@]}" -eq 1
+          mkdir -p artifacts
+          cp "${files[0]}" artifacts/Seyn-PC-Setup-x64.exe
+          cd artifacts
+          sha256sum Seyn-PC-Setup-x64.exe > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Seyn-Windows-x64
+          path: pc/artifacts/
+          if-no-files-found: error
