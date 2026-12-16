@@ -1,6 +1,9 @@
 package com.music.bitchord.ui.screens
 
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import coil3.compose.LocalPlatformContext
 import coil3.SingletonImageLoader
@@ -510,9 +513,37 @@ private fun androidx.compose.foundation.lazy.LazyListScope.itemsIndexedShelves(
     }
 }
 
-/** Original Seyn discovery card; routes to the existing browse and radio screens. */
+/** A personal note for her. The actual music actions remain the existing routes. */
+private data class SeynNote(val label: String, val title: String, val message: String)
+
+private val seynNotes = listOf(
+    SeynNote("JUST FOR YOU", "Made with you in mind.", "A little corner of the world, filled with music and made especially for you."),
+    SeynNote("A LITTLE REMINDER", "You are enough.", "Even on days when you feel like you haven't done enough."),
+    SeynNote("YOUR QUIET PLACE", "Rest is a good thing.", "You don't have to figure everything out today. Enjoy a song or two."),
+    SeynNote("FROM JIO", "A song for your smile.", "I hope something here makes your day a little brighter."),
+    SeynNote("ONE SONG AT A TIME", "Let the music hold you.", "When words feel too heavy, let a melody say the rest."),
+    SeynNote("SLOW MORNINGS", "Take your sweet time.", "No rush, no pressure. Your own pace is more than okay."),
+    SeynNote("LITTLE JOYS", "Here's to your happiness.", "May your day be full of small reasons to smile."),
+    SeynNote("AFTER HOURS", "For the quiet moments.", "A soft song, a deep breath, and a little kindness for yourself."),
+    SeynNote("A NOTE FROM ME", "I'm rooting for you.", "On your good days, your tired days, and everything in between. — Jio"),
+    SeynNote("YOUR SOUNDTRACK", "The day is yours.", "Pick the music that feels like you, and make this moment your own."),
+    SeynNote("A LITTLE MAGIC", "Keep being you.", "There is something lovely about the way you are, even when you don't see it."),
+    SeynNote("SEYN / WITH CARE", "Find your own frequency.", "A little softer, a little happier, and always at your own pace."),
+)
+
 @Composable
 private fun SeynFrequencyCard(onExplore: (() -> Unit)?, onRadio: (() -> Unit)?) {
+    var noteIndex by rememberSaveable { mutableStateOf(0) }
+    var autoRotate by rememberSaveable { mutableStateOf(true) }
+    val reduceMotion by com.music.bitchord.ui.player.PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
+    val index = noteIndex.mod(seynNotes.size)
+    val nextNote = { noteIndex = (index + 1) % seynNotes.size }
+    LaunchedEffect(index, autoRotate, reduceMotion) {
+        if (autoRotate && !reduceMotion) {
+            delay(12000L)
+            noteIndex = (index + 1) % seynNotes.size
+        }
+    }
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -521,13 +552,33 @@ private fun SeynFrequencyCard(onExplore: (() -> Unit)?, onRadio: (() -> Unit)?) 
             .background(Brush.linearGradient(listOf(Color(0xFF34204E), Color(0xFF6336A0), Color(0xFF814671))))
             .padding(20.dp),
     ) {
-        Text("S E Y N   /   D I S C O V E R", style = MaterialTheme.typography.labelSmall, color = Color(0xFFEBD8FF))
-        Spacer(Modifier.height(10.dp))
-        Text("Find your frequency.", style = MaterialTheme.typography.displayLarge, color = Color.White)
-        Spacer(Modifier.height(6.dp))
-        Text("A little louder. A little freer.", style = MaterialTheme.typography.bodyMedium, color = Color(0xFFEFE1FF))
+        if (reduceMotion) {
+            SeynNoteContent(seynNotes[index])
+        } else {
+            Crossfade(targetState = index, animationSpec = tween(350), label = "seyn-note") { selected ->
+                SeynNoteContent(seynNotes[selected])
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("${index + 1} / ${seynNotes.size}", style = MaterialTheme.typography.labelSmall, color = Color(0xFFEBD8FF))
+            androidx.compose.material3.TextButton(
+                onClick = { nextNote() },
+                colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = Color.White),
+            ) { Text("Next note →") }
+        }
+        if (!reduceMotion) {
+            androidx.compose.material3.TextButton(
+                onClick = { autoRotate = !autoRotate },
+                colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = Color(0xFFEBD8FF)),
+            ) { Text(if (autoRotate) "Pause rotation" else "Resume rotation") }
+        }
         if (onExplore != null || onRadio != null) {
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(4.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (onExplore != null) {
                     androidx.compose.material3.Button(
@@ -546,6 +597,17 @@ private fun SeynFrequencyCard(onExplore: (() -> Unit)?, onRadio: (() -> Unit)?) 
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun SeynNoteContent(note: SeynNote) {
+    Column(Modifier.fillMaxWidth().heightIn(min = 158.dp)) {
+        Text("SEYN / ${note.label}", style = MaterialTheme.typography.labelSmall, color = Color(0xFFEBD8FF))
+        Spacer(Modifier.height(10.dp))
+        Text(note.title, style = MaterialTheme.typography.headlineLarge, color = Color.White)
+        Spacer(Modifier.height(6.dp))
+        Text(note.message, style = MaterialTheme.typography.bodyMedium, color = Color(0xFFEFE1FF))
     }
 }
 

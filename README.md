@@ -2,6 +2,10 @@
 
 Seyn is a modified GPL-3.0 derivative of [ReChord](https://github.com/dabestakoh/ReChord) by @dabestakoh, based on [BitChord](https://github.com/kushagrasinghx/BitChord). Pinned upstream commit: f598392eecd1138bda115b505931a0dcbfaed4bc. Original copyright, credits and notices follow below. See LICENSE and NOTICE. Seyn is independent and not affiliated with any music service.
 
+## Made with care
+
+Rebuilt and personalized by **Jio (@BossingJio2)** for someone special. The home card rotates twelve locally stored personal notes every 12 seconds with manual next and pause controls, and respects reduced-motion settings. No recipient name, network calls, or tracking are added by the note feature. Original upstream copyright and attribution remain intact.
+
 ## Seyn identity
 
 Original Seyn wordmark and frequency mark, discovery card with Explore/Radio actions, redesigned settings, dedicated open-source notices, lavender navigation accents and system sans typography. Upstream playback, queue, audio and library logic are retained.

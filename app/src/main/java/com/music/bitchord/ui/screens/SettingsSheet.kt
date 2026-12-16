@@ -3915,7 +3915,8 @@ private fun SeynSettingsIdentity(version: String) {
         Spacer(Modifier.width(12.dp))
         Column {
             Text("seyn.", style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.ExtraBold), color = Color.White)
-            Text("Find your frequency", style = MaterialTheme.typography.bodyMedium, color = Color(0xFFE7D4FF))
+            Text("Made with care, just for you", style = MaterialTheme.typography.bodyMedium, color = Color(0xFFE7D4FF))
+            Text("Rebuilt & personalized by Jio", style = MaterialTheme.typography.labelMedium, color = Color.White)
             Spacer(Modifier.height(4.dp))
             Text("Version $version", style = MaterialTheme.typography.labelSmall, color = Color(0xFFE7D4FF))
         }

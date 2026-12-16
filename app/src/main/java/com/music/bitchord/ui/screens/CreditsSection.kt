@@ -17,7 +17,7 @@ private val FOUNDATION_CREDITS = listOf(
     CreditEntry(
         title = "Seyn",
         license = "GPL-3.0",
-        description = "Modified Android distribution with original Seyn identity and interface additions. Based on ReChord and BitChord. Full Corresponding Source is available in the Seyn repository.",
+        description = "Rebuilt and personalized by Jio (BossingJio2). Original Seyn identity and interface modifications, based on ReChord and BitChord. Full Corresponding Source is available in the Seyn repository.",
         url = "https://github.com/BossingJio2/Seyn",
     ),
     CreditEntry(
