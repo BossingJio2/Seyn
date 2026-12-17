@@ -1,0 +1,40 @@
+name: Publish Seyn downloads
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish-downloads.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: Seyn-Android
+          run-id: 49930913494
+          github-token: ${{ github.token }}
+          path: android
+      - uses: actions/download-artifact@v4
+        with:
+          name: Seyn-Windows-x64
+          run-id: 49934412900
+          github-token: ${{ github.token }}
+          path: windows
+      - name: Publish verified build artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p downloads
+          cp android/Seyn-Android-arm64.apk downloads/Seyn-Android-arm64.apk
+          cp windows/Seyn-PC-Setup-x64.exe downloads/Seyn-PC-Setup-x64.exe
+          (cd downloads && sha256sum *.apk *.exe > SHA256SUMS.txt)
+          tag=seyn-downloads-v1
+          if ! gh release view "$tag" >/dev/null 2>&1; then
+            gh release create "$tag" --target "$GITHUB_SHA" --title "Seyn Android 1.21.6 and Windows 1.0.0" --notes "Android ARM64 and unsigned Windows x64 installer. Built from existing successful workflows. GPL-3.0 corresponding source is available in this repository at this tag. No warranty." --latest=false
+          fi
+          gh release upload "$tag" downloads/* --clobber
