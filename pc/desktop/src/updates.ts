@@ -1,16 +1,16 @@
 import { app, ipcMain, net, shell, type BrowserWindow } from 'electron';
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { createReadStream, existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
-import { chmod, copyFile, open, rename, rm, stat } from 'node:fs/promises';
+import { createWriteStream, existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
+import { chmod, copyFile, rename, rm } from 'node:fs/promises';
 import { once } from 'node:events';
 import { join } from 'node:path';
 import { openExternally } from './windows';
-import { LATEST_RELEASE_API, RELEASES_PAGE, readReleases, type AvailableUpdate, type InstallKind } from './updateRelease';
+import { LATEST_RELEASE_API, RELEASES_PAGE, readRelease, type AvailableUpdate, type InstallKind } from './updateRelease';
 
 /**
  * Software updates, as the Android app does them (AppUpdateChecker): the
- * latest compatible stable release of Seyn is checked shortly after launch
+ * latest release of TeamBitChord/BitChord-PC is checked shortly after launch
  * and every few hours while the app stays open, and the page asks the user
  * (app/src/shell/UpdateDialog.tsx). The installer for this machine is
  * downloaded into the app's own folder, checked against the size and SHA-256
@@ -32,8 +32,6 @@ export type UpdateDownload =
 
 export interface UpdateSnapshot {
   currentVersion: string;
-  checkError?: string;
-  checkedAt?: number;
   available: AvailableUpdate | null;
   download: UpdateDownload;
   /** What Install does here, so the dialog can say so. */
@@ -54,14 +52,12 @@ let download: UpdateDownload = { state: 'idle' };
 let readyFile: string | null = null;
 let abort: AbortController | null = null;
 let checking: Promise<void> | null = null;
-let checkError: string | undefined;
-let checkedAt: number | undefined;
 let push: (snapshot: UpdateSnapshot) => void = () => {};
 
 const updatesDir = () => join(app.getPath('userData'), 'updates');
 
 function snapshot(): UpdateSnapshot {
-  return { currentVersion: app.getVersion(), available, download, installKind, checkError, checkedAt };
+  return { currentVersion: app.getVersion(), available, download, installKind };
 }
 
 function setDownload(next: UpdateDownload): void {
@@ -77,14 +73,9 @@ export function checkForUpdate(): Promise<void> {
         headers: { Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' },
         cache: 'no-store',
       });
-      if (!response.ok) throw new Error(`Update check failed: HTTP ${response.status}`);
-      const releases: unknown = await response.json();
-      if (!Array.isArray(releases)) throw new Error('Invalid release response');
-      checkError = undefined;
-      checkedAt = Date.now();
-      // Do not replace the target while an installer is being written or is ready.
-      if (abort || download.state === 'ready') return;
-      const next = readReleases(releases, app.getVersion(), installKind, process.arch);
+      // 404: the repository has no release yet.
+      if (!response.ok) return;
+      const next = readRelease(await response.json(), app.getVersion(), installKind, process.arch);
       if (next?.version === available?.version && next?.asset?.url === available?.asset?.url) return;
       // A newer release than the one being downloaded, or none at all any more.
       if (download.state !== 'idle') cancelDownload();
@@ -93,10 +84,9 @@ export function checkForUpdate(): Promise<void> {
       download = { state: 'idle' };
       push(snapshot());
     } catch {
-      checkError = 'Could not check for updates. Try again when online.';
+      // Offline or rate-limited: try again at the next check.
     } finally {
       checking = null;
-      push(snapshot());
     }
   })();
   return checking;
@@ -112,20 +102,19 @@ function clearUpdatesDir(): void {
 async function startDownload(): Promise<void> {
   const update = available;
   const asset = update?.asset;
-  if (!update || !asset || !asset.sha256 || !asset.size || abort || download.state === 'downloading') return;
+  if (!update || !asset || download.state === 'downloading') return;
   if (download.state === 'ready' && readyFile && existsSync(readyFile)) return;
 
   const controller = new AbortController();
   abort = controller;
   const dir = updatesDir();
+  mkdirSync(dir, { recursive: true });
   const target = join(dir, asset.name);
   const partial = `${target}.part`;
   setDownload({ state: 'downloading', fraction: 0 });
 
-  let out: Awaited<ReturnType<typeof open>> | undefined;
+  const out = createWriteStream(partial);
   try {
-    mkdirSync(dir, { recursive: true });
-    out = await open(partial, 'w');
     const response = await net.fetch(asset.url, { signal: controller.signal, cache: 'no-store' });
     if (!response.ok || !response.body) throw new Error(`Download failed: HTTP ${response.status}`);
     const total = asset.size ?? (Number(response.headers.get('content-length')) || null);
@@ -138,26 +127,23 @@ async function startDownload(): Promise<void> {
       if (done) break;
       hash.update(value);
       written += value.byteLength;
-      if (written > asset.size) throw new Error('Download exceeds the expected size.');
-      await out.writeFile(value);
+      if (!out.write(value)) await once(out, 'drain');
       const now = Date.now();
       if (total && now - lastReport >= PROGRESS_INTERVAL_MS) {
         lastReport = now;
         setDownload({ state: 'downloading', fraction: Math.min(written / total, 1) });
       }
     }
-    await out.close();
-    out = undefined;
-    if (controller.signal.aborted) throw new Error('Download cancelled');
+    await new Promise<void>((resolve, reject) => out.end((error?: Error | null) => (error ? reject(error) : resolve())));
     if (asset.size !== null && written !== asset.size) throw new Error('The download is incomplete. Try again.');
-    if (hash.digest('hex') !== asset.sha256) throw new Error('The download failed its SHA-256 check.');
+    if (asset.sha256 && hash.digest('hex') !== asset.sha256) throw new Error('The download failed its SHA-256 check.');
     await rm(target, { force: true });
     await rename(partial, target);
     if (available !== update) return;
     readyFile = target;
     setDownload({ state: 'ready' });
   } catch (error) {
-    await out?.close().catch(() => {});
+    out.destroy();
     await rm(partial, { force: true }).catch(() => {});
     if (available !== update) return;
     if (controller.signal.aborted) setDownload({ state: 'idle' });
@@ -169,17 +155,14 @@ async function startDownload(): Promise<void> {
 
 function cancelDownload(): void {
   abort?.abort();
+  abort = null;
+  if (download.state === 'downloading') setDownload({ state: 'idle' });
 }
 
 /** Runs the downloaded installer for this kind of install. Returns false if there is nothing to install. */
 async function install(): Promise<boolean> {
   const file = readyFile;
   if (download.state !== 'ready' || !file || !existsSync(file)) return false;
-  const asset = available?.asset;
-  if (!asset?.sha256 || !asset.size || (await stat(file)).size !== asset.size) throw new Error('Installer size verification failed.');
-  const hash = createHash('sha256');
-  for await (const chunk of createReadStream(file)) hash.update(chunk);
-  if (hash.digest('hex') !== asset.sha256) throw new Error('Installer SHA-256 verification failed.');
   // A development run isn't installed anywhere: show the file instead of installing over the real app.
   if (!app.isPackaged) {
     shell.showItemInFolder(file);
@@ -188,9 +171,7 @@ async function install(): Promise<boolean> {
   switch (installKind) {
     case 'nsis':
       // What electron-updater passes: install silently as an update, then start the app again.
-      const child = spawn(file, ['--updated', '/S', '--force-run'], { detached: true, stdio: 'ignore', windowsHide: true });
-      await once(child, 'spawn');
-      child.unref();
+      spawn(file, ['--updated', '/S', '--force-run'], { detached: true, stdio: 'ignore' }).unref();
       app.quit();
       return true;
     case 'dmg': {

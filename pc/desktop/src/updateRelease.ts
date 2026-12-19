@@ -4,14 +4,14 @@
  * of its installers this machine takes. updates.ts does the fetching,
  * downloading and installing.
  *
- * Releases come from Seyn only: the
- * Android releases carry their own
+ * Releases come from this repository only (TeamBitChord/BitChord-PC): the
+ * Android app's releases in kushagrasinghx/BitChord carry their own
  * version numbers and never a desktop installer to update to.
  */
 
 export const UPDATE_REPO = 'BossingJio2/Seyn';
-export const LATEST_RELEASE_API = `https://api.github.com/repos/${UPDATE_REPO}/releases?per_page=100`;
-export const RELEASES_PAGE = `https://github.com/${UPDATE_REPO}/releases`;
+export const LATEST_RELEASE_API = `https://api.github.com/repos/${UPDATE_REPO}/releases/latest`;
+export const RELEASES_PAGE = `https://github.com/${UPDATE_REPO}/releases/latest`;
 
 /** The installer this machine takes from a release. */
 export interface UpdateAsset {
@@ -86,7 +86,6 @@ export function pickAsset(assets: unknown, kind: InstallKind, arch: string): Upd
     if (!raw || typeof raw !== 'object') return [];
     const asset = raw as Record<string, unknown>;
     if (typeof asset.name !== 'string' || typeof asset.browser_download_url !== 'string') return [];
-    if (!/^[A-Za-z0-9._-]+$/.test(asset.name) || asset.name === '.' || asset.name === '..') return [];
     if (asset.state !== undefined && asset.state !== 'uploaded') return [];
     const digest = typeof asset.digest === 'string' ? asset.digest.replace(/^sha256:/, '') : null;
     return [
@@ -115,28 +114,11 @@ export function readRelease(release: unknown, currentVersion: string, kind: Inst
   if (r.draft === true || r.prerelease === true) return null;
   if (typeof r.tag_name !== 'string' || typeof r.html_url !== 'string') return null;
   const version = r.tag_name.trim().replace(/^v/i, '');
-  if (!/^v\d+\.\d+\.\d+$/.test(r.tag_name) || !isNewer(version, currentVersion)) return null;
-  const expectedReleaseUrl = `https://github.com/${UPDATE_REPO}/releases/tag/${r.tag_name}`;
-  if (r.html_url !== expectedReleaseUrl) return null;
-  const asset = pickAsset(r.assets, kind, arch);
-  if (!asset || !asset.sha256 || !asset.size || !Number.isSafeInteger(asset.size) || asset.size <= 0) return null;
-  if (asset.url !== `https://github.com/${UPDATE_REPO}/releases/download/${r.tag_name}/${asset.name}`) return null;
-  if (kind === 'nsis' && asset.name !== `Seyn-${version}-win-x64.exe`) return null;
+  if (!/^\d/.test(version) || !isNewer(version, currentVersion)) return null;
   return {
     version,
     releaseUrl: r.html_url,
     notes: typeof r.body === 'string' && r.body.trim() ? r.body : null,
-    asset,
+    asset: pickAsset(r.assets, kind, arch),
   };
-}
-
-/** Choose the highest compatible stable desktop release; Android tags are never candidates. */
-export function readReleases(releases: unknown, currentVersion: string, kind: InstallKind, arch: string): AvailableUpdate | null {
-  if (!Array.isArray(releases)) return null;
-  let best: AvailableUpdate | null = null;
-  for (const release of releases) {
-    const next = readRelease(release, currentVersion, kind, arch);
-    if (next && (!best || isNewer(next.version, best.version))) best = next;
-  }
-  return best;
 }

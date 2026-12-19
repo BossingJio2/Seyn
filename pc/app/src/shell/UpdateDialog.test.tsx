@@ -42,9 +42,9 @@ const snapshot = (download: UpdateSnapshot['download'] = { state: 'idle' }, vers
   download,
   available: {
     version,
-    releaseUrl: `https://github.com/TeamSeyn/Seyn-PC/releases/tag/v${version}`,
+    releaseUrl: `https://github.com/TeamBitChord/BitChord-PC/releases/tag/v${version}`,
     notes: '## Fixes\n- **Bit-Perfect** works again\n- See https://example.com',
-    asset: { name: `Seyn-${version}.0-win-x64.exe`, url: 'https://example.com/a.exe', size: 1, sha256: null },
+    asset: { name: `BitChord-${version}.0-win-x64.exe`, url: 'https://example.com/a.exe', size: 1, sha256: null },
   },
 });
 
@@ -75,7 +75,7 @@ describe('SoftwareUpdateHost', () => {
   it('asks when an update is found, with the release notes', () => {
     push(snapshot());
     expect(dialog()?.textContent).toContain('Software Update');
-    expect(dialog()?.textContent).toContain('Seyn 1.12 is available to download. You have 1.11.0.');
+    expect(dialog()?.textContent).toContain('BitChord 1.12 is available to download. You have 1.11.0.');
     expect(dialog()?.querySelector('strong')?.textContent).toBe('Bit-Perfect');
     click(button('Download Now'));
     expect(updates.download).toHaveBeenCalledOnce();
@@ -83,7 +83,7 @@ describe('SoftwareUpdateHost', () => {
 
   it('shows progress while downloading, and Cancel stops it', () => {
     push(snapshot({ state: 'downloading', fraction: 0.4 }));
-    expect(dialog()?.textContent).toContain('Downloading Seyn 1.12…');
+    expect(dialog()?.textContent).toContain('Downloading BitChord 1.12…');
     expect(document.querySelector('[role=progressbar]')?.getAttribute('aria-valuenow')).toBe('40');
     click(button('Cancel'));
     expect(updates.cancel).toHaveBeenCalledOnce();
@@ -91,8 +91,8 @@ describe('SoftwareUpdateHost', () => {
 
   it('offers Install Now once downloaded', () => {
     push(snapshot({ state: 'ready' }));
-    expect(dialog()?.textContent).toContain('Seyn will close, update and open again.');
-    click(button('Update and Restart'));
+    expect(dialog()?.textContent).toContain('BitChord will close, update and open again.');
+    click(button('Install Now'));
     expect(updates.install).toHaveBeenCalledOnce();
   });
 
@@ -115,7 +115,7 @@ describe('SoftwareUpdateHost', () => {
     expect(dialog()).not.toBeNull();
     click(button('Remind Me Later'));
     push(snapshot({ state: 'idle' }, '1.13'));
-    expect(dialog()?.textContent).toContain('Seyn 1.13');
+    expect(dialog()?.textContent).toContain('BitChord 1.13');
   });
 });
 
