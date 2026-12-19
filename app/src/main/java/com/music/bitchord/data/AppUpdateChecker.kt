@@ -2,6 +2,8 @@ package com.music.bitchord.data
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageInfo
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -13,6 +15,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonPrimitive
@@ -54,7 +57,8 @@ object AppUpdateChecker {
     private const val CACHE_SUBDIR = "updates"
 
     private const val LATEST_RELEASE_URL =
-        "https://api.github.com/repos/BossingJio2/Seyn/releases/latest"
+        "https://api.github.com/repos/BossingJio2/Seyn/releases?per_page=100"
+    private const val RELEASE_BASE = "https://github.com/BossingJio2/Seyn/releases"
 
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -76,29 +80,47 @@ object AppUpdateChecker {
     @Volatile
     private var downloadCancelled = false
 
-    suspend fun check() = withContext(Dispatchers.IO) {
+    /** Returns false for a failed network check, without discarding an available update. */
+    suspend fun check(): Boolean = withContext(Dispatchers.IO) {
         runCatching {
-            val request = Request.Builder().url(LATEST_RELEASE_URL).build()
+            val request = Request.Builder().url(LATEST_RELEASE_URL)
+                .header("Accept", "application/vnd.github+json").build()
             val body = Http.client.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) null else response.body?.string()
-            } ?: return@runCatching
-            val release = json.parseToJsonElement(body) as? JsonObject ?: return@runCatching
-            val tag = release["tag_name"]?.jsonPrimitive?.contentOrNull ?: return@runCatching
-            val url = release["html_url"]?.jsonPrimitive?.contentOrNull ?: return@runCatching
-            val asset = selectUpdateApk(release, Build.SUPPORTED_ABIS.toList(), BuildConfig.UPDATE_APK_PREFIX)
-            val notes = release["body"]?.jsonPrimitive?.contentOrNull
-            val latest = tag.removePrefix("v")
-            if (isNewer(latest, BuildConfig.VERSION_NAME)) {
-                _available.value = UpdateInfo(
-                    version = latest,
-                    releaseUrl = url,
-                    apkUrl = asset?.url,
-                    apkSha256 = asset?.sha256,
-                    apkSize = asset?.size,
-                    notes = notes,
-                )
+                check(response.isSuccessful) { "Update check failed: HTTP ${response.code}" }
+                response.body?.string() ?: error("Empty response")
             }
+            val releases = json.parseToJsonElement(body) as? JsonArray ?: error("Invalid releases")
+            val best = selectRelease(releases, Build.SUPPORTED_ABIS.toList(), BuildConfig.UPDATE_APK_PREFIX, BuildConfig.VERSION_NAME)
+            if (_download.value !is DownloadState.Downloading && _download.value !is DownloadState.Ready) {
+                if (best?.version != _available.value?.version) _download.value = DownloadState.Idle
+                _available.value = best
+            }
+            true
+        }.getOrDefault(false)
+    }
+
+    /** Android tags are independent of desktop versions. Only verified, compatible assets qualify. */
+    internal fun selectRelease(releases: JsonArray, abis: List<String>, prefix: String, current: String): UpdateInfo? {
+        var best: UpdateInfo? = null
+        for (element in releases) {
+            val release = element as? JsonObject ?: continue
+            if (release["draft"]?.jsonPrimitive?.contentOrNull == "true" ||
+                release["prerelease"]?.jsonPrimitive?.contentOrNull == "true") continue
+            val tag = release["tag_name"]?.jsonPrimitive?.contentOrNull ?: continue
+            if (!Regex("^android-v[0-9]+\\.[0-9]+\\.[0-9]+$").matches(tag)) continue
+            val version = tag.removePrefix("android-v")
+            if (!isNewer(version, current)) continue
+            val previous = best
+            if (previous != null && !isNewer(version, previous.version)) continue
+            val url = release["html_url"]?.jsonPrimitive?.contentOrNull ?: continue
+            if (url != "$RELEASE_BASE/tag/$tag") continue
+            val asset = selectUpdateApk(release, abis, prefix) ?: continue
+            if (asset.sha256 == null || asset.size == null || asset.size <= 0L ||
+                asset.url != "$RELEASE_BASE/download/$tag/${asset.name}") continue
+            if (!Regex("^Seyn-Android-" + Regex.escape(version) + "_arm64-v8a\\.apk$").matches(asset.name)) continue
+            best = UpdateInfo(version, url, asset.url, asset.sha256, asset.size, release["body"]?.jsonPrimitive?.contentOrNull)
         }
+        return best
     }
 
     /**
@@ -147,7 +169,7 @@ object AppUpdateChecker {
                 if (!ours) return@mapNotNull null
                 val digest = asset["digest"]?.jsonPrimitive?.contentOrNull
                     ?.removePrefix("sha256:")
-                    ?.takeIf { it.length == 64 }
+                    ?.takeIf { Regex("[0-9a-fA-F]{64}").matches(it) }
                 val size = asset["size"]?.jsonPrimitive?.contentOrNull?.toLongOrNull()
                 UpdateAsset(name, url, digest, size)
             }
@@ -171,6 +193,8 @@ object AppUpdateChecker {
     suspend fun downloadApk(context: Context): Unit = withContext(Dispatchers.IO) {
         val info = _available.value ?: return@withContext
         val url = info.apkUrl ?: return@withContext
+        if (info.apkSha256 == null || info.apkSize == null || info.apkSize <= 0L) return@withContext
+        if (_download.value is DownloadState.Downloading) return@withContext
         downloadCancelled = false
         _download.value = DownloadState.Downloading(0f)
 
@@ -178,7 +202,7 @@ object AppUpdateChecker {
             val dir = File(context.cacheDir, CACHE_SUBDIR).apply { mkdirs() }
             // Drop anything left over from an earlier attempt.
             dir.listFiles()?.forEach { it.delete() }
-            val target = File(dir, "rechord-${info.version}.apk")
+            val target = File(dir, "seyn-${info.version}.apk")
 
             val request = Request.Builder().url(url).build()
             val digest = MessageDigest.getInstance("SHA-256")
@@ -202,6 +226,7 @@ object AppUpdateChecker {
                             output.write(buffer, 0, read)
                             digest.update(buffer, 0, read)
                             readTotal += read
+                            check(readTotal <= info.apkSize) { "APK exceeds expected size" }
                             total?.let {
                                 _download.value =
                                     DownloadState.Downloading((readTotal.toFloat() / it).coerceIn(0f, 1f))
@@ -224,8 +249,16 @@ object AppUpdateChecker {
                 target.delete()
                 error(failure)
             }
-            _download.value = DownloadState.Ready(target)
+            verifyArchive(context, target)?.let { failure ->
+                target.delete()
+                error(failure)
+            }
+            if (downloadCancelled) {
+                target.delete()
+                _download.value = DownloadState.Idle
+            } else _download.value = DownloadState.Ready(target)
         }.onFailure { error ->
+            File(context.cacheDir, CACHE_SUBDIR).listFiles()?.forEach { it.delete() }
             _download.value = if (downloadCancelled) {
                 DownloadState.Idle
             } else {
@@ -254,6 +287,11 @@ object AppUpdateChecker {
      * launched anyway and shows its own "not allowed" prompt with a way in.
      */
     fun installApk(context: Context, file: File) {
+        verifyArchive(context, file)?.let { failure ->
+            file.delete()
+            _download.value = DownloadState.Failed(failure)
+            return
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
             !context.packageManager.canRequestPackageInstalls()
         ) {
@@ -266,25 +304,10 @@ object AppUpdateChecker {
             }.isSuccess
             if (opened) return
         }
-        // Digest and size are checked before this point; also refuse an APK
-        // that is a different package, which would otherwise hand the user a
-        // silent failed install after a 100 MB download.
-        //
-        // Reported through the download state, never thrown: both the phone
-        // and TV dialogs call this straight from a click handler, so an
-        // exception here would crash the app (e.g. a dev build offered the
-        // release package).
-        val archive = runCatching { context.packageManager.getPackageArchiveInfo(file.absolutePath, 0) }.getOrNull()
-        if (!isExpectedPackage(archive?.packageName, context.packageName)) {
-            file.delete()
-            _download.value = DownloadState.Failed("Downloaded APK is not ${context.packageName}")
-            return
-        }
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
         context.startActivity(
             Intent(Intent.ACTION_INSTALL_PACKAGE)
                 .setDataAndType(uri, "application/vnd.android.package-archive")
-                .putExtra(Intent.EXTRA_NOT_UNKNOWN_SOURCE, true)
                 .putExtra(Intent.EXTRA_RETURN_RESULT, true)
                 .addFlags(
                     Intent.FLAG_GRANT_READ_URI_PERMISSION or
@@ -292,6 +315,30 @@ object AppUpdateChecker {
                 ),
         )
     }
+
+    /** The OS also verifies this at installation. Fail early and never request uninstall. */
+    @Suppress("DEPRECATION")
+    private fun verifyArchive(context: Context, file: File): String? = runCatching {
+        val manager = context.packageManager
+        val flags = if (Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES else PackageManager.GET_SIGNATURES
+        val archive = manager.getPackageArchiveInfo(file.absolutePath, flags)
+            ?: return@runCatching "Downloaded APK is unreadable"
+        if (!isExpectedPackage(archive.packageName, context.packageName)) return@runCatching "APK package does not match Seyn"
+        val installed = manager.getPackageInfo(context.packageName, flags)
+        fun code(info: PackageInfo) = if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else info.versionCode.toLong()
+        fun signers(info: PackageInfo): Set<String> {
+            val signatures = if (Build.VERSION.SDK_INT >= 28) info.signingInfo?.apkContentsSigners else info.signatures
+            return signatures.orEmpty().map { it.toCharsString() }.toSet()
+        }
+        val currentSigners = signers(installed)
+        when {
+            code(archive) <= code(installed) -> "APK version is not newer than this installation"
+            archive.versionName != _available.value?.version -> "APK version does not match its release"
+            currentSigners.isEmpty() || currentSigners != signers(archive) ->
+                "Signing key does not match this installation. Back up your data before migrating to the signed Seyn release."
+            else -> null
+        }
+    }.getOrElse { "Could not verify the downloaded APK" }
 
     /** Whether a downloaded APK's package is the one installed; an unreadable archive is not. */
     internal fun isExpectedPackage(archivePackage: String?, ownPackage: String): Boolean =

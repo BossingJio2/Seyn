@@ -44,6 +44,8 @@ jobs:
   windows:
     needs: source
     runs-on: windows-latest
+    permissions:
+      contents: write
     timeout-minutes: 60
     defaults:
       run:
@@ -70,6 +72,8 @@ jobs:
         run: |
           pnpm --filter @bitchord/desktop typecheck
           pnpm --filter @bitchord/app typecheck
+          pnpm --filter @bitchord/desktop exec vitest run src/updateRelease.test.ts
+          pnpm --filter @bitchord/app exec vitest run src/shell/UpdateDialog.test.tsx
       - name: Prepare native audio build
         run: npx --yes node-gyp install
       - name: Build native desktop player
@@ -99,3 +103,25 @@ jobs:
           name: Seyn-Windows-x64
           path: pc/artifacts/
           if-no-files-found: error
+
+      - name: Publish stable Windows SmartUpdate release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_SHA: ${{ needs.source.outputs.commit }}
+        run: |
+          set -euo pipefail
+          version=$(node -p "require('./desktop/package.json').version")
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          tag="v$version"
+          installer="desktop/release/Seyn-$version-win-x64.exe"
+          test -f "$installer"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release $tag already exists; never replace published installers."
+            exit 0
+          fi
+          mkdir -p release-assets
+          cp "$installer" "release-assets/Seyn-$version-win-x64.exe"
+          (cd release-assets && sha256sum *.exe > SHA256SUMS.txt)
+          gh release create "$tag" release-assets/* --target "$SOURCE_SHA" \
+            --title "Seyn Windows $version" --latest \
+            --notes "Seyn Windows $version. SmartUpdate downloads and verifies the installer before updating in place. Existing library and preferences remain in the app data directory. Windows x64 (unsigned installer). Source: $SOURCE_SHA. GPL-3.0."

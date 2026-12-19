@@ -7,7 +7,7 @@ import { closeUpdateDialog, useSoftwareUpdate, useUpdateDialog } from './softwar
 /**
  * The desktop app's Software Update popup, the Android app's
  * UpdateAvailableDialog: it opens by itself once per session for each new
- * release of TeamBitChord/BitChord-PC, and the sidebar's Update row opens it
+ * release of Seyn, and the sidebar's Update row opens it
  * again. Download Now fetches this machine's installer (progress fills the
  * bar), then Install Now runs it. Closing it never cancels a download.
  */
@@ -31,16 +31,16 @@ export function SoftwareUpdateHost() {
 }
 
 const INSTALL_HINT: Record<UpdateSnapshot['installKind'], string> = {
-  nsis: 'BitChord will close, update and open again.',
-  dmg: 'BitChord will close and open the installer. Drag BitChord into Applications to replace this version.',
-  appimage: 'BitChord will restart on the new version.',
+  nsis: 'Seyn will close, update and open again.',
+  dmg: 'Seyn will close and open the installer. Drag Seyn into Applications to replace this version.',
+  appimage: 'Seyn will restart on the new version.',
   deb: 'Your package installer will open to finish the update.',
 };
 
 export function UpdateDialog({ snapshot, onClose }: { snapshot: UpdateSnapshot; onClose: () => void }) {
   const update = snapshot.available!;
   const { download } = snapshot;
-  const name = `BitChord ${update.version}`;
+  const name = `Seyn ${update.version}`;
   const updates = desktop?.updates;
   const openRelease = () => void updates?.openRelease();
 
@@ -62,7 +62,7 @@ export function UpdateDialog({ snapshot, onClose }: { snapshot: UpdateSnapshot; 
       <>
         <DialogButton onClick={onClose}>Later</DialogButton>
         <DialogButton tone="primary" autoFocus onClick={() => void updates?.install()}>
-          Install Now
+          Update and Restart
         </DialogButton>
       </>
     ) : download.state === 'failed' ? (

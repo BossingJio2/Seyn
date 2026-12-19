@@ -8,6 +8,7 @@ import { PrefetchLink } from '@/components/PrefetchLink';
 import { useParty } from '@/party/useParty';
 import { useConnect } from '@/connect/session';
 import { settingsUi } from './settingsStyles';
+import { openUpdateDialog, useSoftwareUpdate } from '@/shell/softwareUpdate';
 
 export function Glyph({ Icon, color, ink }: { Icon: ComponentType<{ size?: number }>; color: string; ink?: string }) {
   return (
@@ -67,6 +68,22 @@ const COLOPHON_LINKS = [
 /** Main settings page, mirroring the Android SettingsSheet layout. */
 export default function SettingsPage() {
   const party = useParty();
+  const software = useSoftwareUpdate();
+  const [checking, setChecking] = useState(false);
+  const [checkMessage, setCheckMessage] = useState('');
+  async function checkUpdates() {
+    if (!desktop?.updates || checking) return;
+    setChecking(true);
+    setCheckMessage('');
+    try {
+      const next = await desktop.updates.check();
+      if (!next || next.checkError) setCheckMessage(next?.checkError || 'Could not check for updates.');
+      else if (next.available) openUpdateDialog();
+      else setCheckMessage('You are up to date.');
+    } catch {
+      setCheckMessage('Could not check for updates. Try again when online.');
+    } finally { setChecking(false); }
+  }
   const [query, setQuery] = useState('');
   const q = query.trim().toLowerCase();
   const match = (title: string) => !q || title.toLowerCase().includes(q);
@@ -82,13 +99,14 @@ export default function SettingsPage() {
     playbackMatch ||
     ['Downloads', 'Content Preference', 'Appearance'].some((title) => match(title));
   const connectMatch = config.desktop && match('Connect to Phone');
-  const anyMatch = accountMatch || listenTogetherMatch || connectMatch || generalMatch;
+  const updateMatch = !!desktop?.updates && (match('SmartUpdate') || match('Software Update') || match('Check for updates'));
+  const anyMatch = accountMatch || listenTogetherMatch || connectMatch || generalMatch || updateMatch;
 
   return (
     <div className={settingsUi.centered}>
       <PageHeader title="Settings" />
       <div className={settingsUi.body}>
-        {!q && <section className="seyn-settings-brand"><strong>seyn.</strong><p>Find your frequency.</p><p>Rebuilt by Jio</p><p>Windows edition · 1.0.0</p></section>}
+        {!q && <section className="seyn-settings-brand"><strong>seyn.</strong><p>Find your frequency.</p><p>Rebuilt by Jio</p><p>Windows edition · {software?.currentVersion ?? '—'}</p></section>}
         <div className="relative mb-3">
           <form className="relative flex items-center" role="search" onSubmit={(e) => e.preventDefault()}>
             <Search size={15} strokeWidth={2.4} className="pointer-events-none absolute left-2.5 text-secondary" aria-hidden="true" />
@@ -150,6 +168,20 @@ export default function SettingsPage() {
             {desktopMatch && (
               <LinkRow to="/settings/desktop" icon={<Monitor size={20} />} title="Desktop" value={DESKTOP_DETAIL} />
             )}
+          </Card>
+        )}
+
+        {updateMatch && (
+          <Card>
+            <button type="button" className={`${settingsUi.controlRow} w-full text-start`} disabled={checking} onClick={() => void checkUpdates()}>
+              <Download size={20} />
+              <span className={settingsUi.rowText}>
+                <span>SmartUpdate · Software Update</span>
+                <span className={settingsUi.rowDetail}>{checking ? 'Checking…' : software?.available ? `Version ${software.available.version} available` : 'Check for updates'}</span>
+              </span>
+              <ChevronRight size={16} />
+            </button>
+            {checkMessage && <p role="status" className="px-4 pb-3 type-caption-1 text-secondary">{checkMessage}</p>}
           </Card>
         )}
 

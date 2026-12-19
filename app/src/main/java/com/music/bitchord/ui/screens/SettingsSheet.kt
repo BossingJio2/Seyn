@@ -182,6 +182,7 @@ import com.music.bitchord.data.model.Account
 import com.music.bitchord.data.LocalMediaRepository
 import com.music.bitchord.data.NerdStats
 import com.music.bitchord.data.listentogether.ListenTogether
+import com.music.bitchord.data.AppUpdateChecker
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.settings.OutputPcmMode
 import com.music.bitchord.data.settings.BitPerfectMode
@@ -265,6 +266,9 @@ fun SettingsScreen(
 ) {
     val context = LocalContext.current
     val prefs = rememberSettingsPrefs()
+    val updateScope = rememberCoroutineScope()
+    var checkingSeynUpdate by remember { mutableStateOf(false) }
+    val seynUpdate by AppUpdateChecker.available.collectAsStateWithLifecycle()
     with(prefs) {
     val liquidGlassSupported = isGlassSupported()
     val playingDolbyAtmos = playingFormat?.isDolbyAtmos == true
@@ -425,6 +429,37 @@ fun SettingsScreen(
                 modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 4.dp),
             )
 
+            SearchableSettingsGroup(search) {
+                val updateTitle = stringResource(R.string.software_update)
+                row(updateTitle, "smartupdate", "check for updates", "version") {
+                    SettingsRow(
+                        icon = SfIcons.Download,
+                        title = updateTitle,
+                        subtitle = when {
+                            checkingSeynUpdate -> stringResource(R.string.checking)
+                            seynUpdate != null -> stringResource(R.string.update_available, seynUpdate!!.version)
+                            else -> "SmartUpdate · $version"
+                        },
+                        onClick = {
+                            if (!checkingSeynUpdate) {
+                                checkingSeynUpdate = true
+                                updateScope.launch {
+                                    try {
+                                        val success = AppUpdateChecker.check()
+                                        val available = AppUpdateChecker.available.value
+                                        val message = when {
+                                            !success -> context.getString(R.string.try_again)
+                                            available != null -> context.getString(R.string.update_available, available.version)
+                                            else -> context.getString(R.string.wear_os_value_up_to_date)
+                                        }
+                                        Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+                                    } finally { checkingSeynUpdate = false }
+                                }
+                            }
+                        },
+                    )
+                }
+            }
             SearchableSettingsGroup(search) {
                 val appModeTitle = stringResource(R.string.app_mode_title)
                 row(appModeTitle, "offline", "local", "online", "mode", "streaming") {

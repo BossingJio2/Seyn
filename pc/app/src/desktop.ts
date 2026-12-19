@@ -295,6 +295,8 @@ export type UpdateDownload =
 /** Where software updates stand (desktop/src/updates.ts). */
 export interface UpdateSnapshot {
   currentVersion: string;
+  checkError?: string;
+  checkedAt?: number;
   available: AvailableUpdate | null;
   download: UpdateDownload;
   /** How Install works here: nsis (Windows), dmg (macOS), appimage or deb (Linux). */

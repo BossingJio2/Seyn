@@ -56,7 +56,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     permissions:
-      contents: read
+      contents: write
     steps:
       - uses: actions/checkout@v4
         with:
@@ -78,15 +78,46 @@ jobs:
           test -f "$ANDROID_HOME/platforms/android-37.1/android.jar"
           test -f "$ANDROID_HOME/platforms/android-36/android.jar"
           echo "Verified Android SDK 36 and 37.1"
-      - name: Set local defaults and test signing
+      - name: Configure Android signing
+        id: signing
+        shell: bash
+        env:
+          SEYN_KEYSTORE: ${{ secrets.SEYN_ANDROID_KEYSTORE_B64 }}
+          SEYN_STORE_PASSWORD: ${{ secrets.SEYN_ANDROID_STORE_PASSWORD }}
+          SEYN_KEY_ALIAS: ${{ secrets.SEYN_ANDROID_KEY_ALIAS }}
+          SEYN_KEY_PASSWORD: ${{ secrets.SEYN_ANDROID_KEY_PASSWORD }}
         run: |
+          set -euo pipefail
+          umask 077
           printf 'STATS_API_URL=\n' > local.properties
-          keytool -genkeypair -keystore ci-debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Seyn Test,O=Development,C=US"
+          if [ -n "$SEYN_KEYSTORE" ] && [ -n "$SEYN_STORE_PASSWORD" ] && [ -n "$SEYN_KEY_ALIAS" ] && [ -n "$SEYN_KEY_PASSWORD" ]; then
+            printf '%s' "$SEYN_KEYSTORE" | tr -d '\r\n' | base64 --decode > seyn-release.jks
+            python3 - <<'PY'
+          import os
+          def prop(value):
+              return value.replace('\\', '\\\\').replace('\n', '\\n').replace('\r', '\\r').replace(' ', '\\ ').replace('\t', '\\t')
+          with open('keystore.properties', 'w', encoding='ascii', errors='backslashreplace') as f:
+              f.write('storeFile=seyn-release.jks\n')
+              for key, env in [('storePassword', 'SEYN_STORE_PASSWORD'), ('keyAlias', 'SEYN_KEY_ALIAS'), ('keyPassword', 'SEYN_KEY_PASSWORD')]:
+                  f.write(key + '=' + prop(os.environ[env]) + '\n')
+          PY
+            echo "stable=true" >> "$GITHUB_OUTPUT"
+            keytool -genkeypair -keystore ci-debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Seyn Test,O=Development,C=US"
+          else
+            echo "::warning::Permanent Android signing secrets missing. Build is a test artifact, not an OTA release."
+            echo "stable=false" >> "$GITHUB_OUTPUT"
+            keytool -genkeypair -keystore ci-debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Seyn Test,O=Development,C=US"
+          fi
+      - name: Test SmartUpdate release selection
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:testProdDebugUnitTest --tests 'com.music.bitchord.UpdateAssetSelectionTest' -PbitchordArm64Only=true -Pbitchord.bundleWear=false --max-workers=4 --stacktrace
       - name: Build ARM64 APK
         run: |
           chmod +x gradlew
           ./gradlew :app:assembleProdRelease -PbitchordArm64Only=true -Pbitchord.bundleWear=false -Pbitchord.buildNumber="$GITHUB_RUN_NUMBER" --max-workers=4 --stacktrace
       - name: Verify and stage APK
+        id: apk
         shell: bash
         run: |
           set -euo pipefail
@@ -94,12 +125,60 @@ jobs:
           apks=(app/build/outputs/apk/prod/release/*arm64-v8a*.apk)
           test "${#apks[@]}" -eq 1
           TOOLS="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n1)"
-          "$TOOLS/apksigner" verify "${apks[0]}"
-          "$TOOLS/aapt" dump badging "${apks[0]}" | grep "package: name='com.seyn.music'"
+          signer=$("$TOOLS/apksigner" verify --print-certs "${apks[0]}" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
+          [[ "$signer" =~ ^[0-9a-fA-F]{64}$ ]]
+          echo "signer=$signer" >> "$GITHUB_OUTPUT"
+          badging=$("$TOOLS/aapt" dump badging "${apks[0]}")
+          package=$(printf '%s\n' "$badging" | grep '^package:' | head -1)
+          [[ "$package" == *"name='com.seyn.music'"* ]]
+          version=$(printf '%s' "$package" | sed -n "s/.*versionName='\([^']*\)'.*/\1/p")
+          code=$(printf '%s' "$package" | sed -n "s/.*versionCode='\([^']*\)'.*/\1/p")
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "$code" =~ ^[0-9]+$ ]]
           mkdir -p seyn-artifacts
           cp "${apks[0]}" seyn-artifacts/Seyn-Android-arm64.apk
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "code=$code" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         with:
           name: Seyn-Android
           path: seyn-artifacts/Seyn-Android-arm64.apk
           if-no-files-found: error
+
+      - name: Publish signed stable Android SmartUpdate release
+        if: steps.signing.outputs.stable == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_SHA: ${{ needs.source.outputs.commit }}
+          VERSION: ${{ steps.apk.outputs.version }}
+          VERSION_CODE: ${{ steps.apk.outputs.code }}
+          SIGNER: ${{ steps.apk.outputs.signer }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="android-v$VERSION"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release $tag already exists; never replace published APKs."
+            exit 0
+          fi
+          # Refuse to rotate certificates, downgrade version codes, or overwrite an existing release.
+          previous=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[] | select(.draft == false and .prerelease == false) | .tag_name | select(test("^android-v[0-9]+[.][0-9]+[.][0-9]+$"))' | sort -V | tail -1)
+          if [ -n "$previous" ]; then
+            mkdir -p previous-release
+            gh release download "$previous" --pattern android-release.json --dir previous-release
+            old_code=$(jq -er '.versionCode' previous-release/android-release.json)
+            old_signer=$(jq -er '.signerSha256' previous-release/android-release.json)
+            [[ "$old_code" =~ ^[0-9]+$ ]]
+            test "$VERSION_CODE" -gt "$old_code"
+            test "$SIGNER" = "$old_signer" || { echo "::error::Android signing certificate changed. Preserve the original key."; exit 1; }
+          fi
+          mkdir -p release-assets
+          jq -n --arg version "$VERSION" --argjson versionCode "$VERSION_CODE" --arg signerSha256 "$SIGNER" '{version:$version,versionCode:$versionCode,signerSha256:$signerSha256}' > release-assets/android-release.json
+          cp seyn-artifacts/Seyn-Android-arm64.apk "release-assets/Seyn-Android-${VERSION}_arm64-v8a.apk"
+          (cd release-assets && sha256sum *.apk > SHA256SUMS.txt)
+          gh release create "$tag" release-assets/* --target "$SOURCE_SHA" \
+            --title "Seyn Android $VERSION" --latest=false \
+            --notes "Seyn Android $VERSION (version code $VERSION_CODE). SmartUpdate verifies package, signing certificate, version and SHA-256 before Android installs the update. Source: $SOURCE_SHA. GPL-3.0."
+      - name: Remove temporary signing material
+        if: always()
+        run: rm -f seyn-release.jks keystore.properties ci-debug.keystore
