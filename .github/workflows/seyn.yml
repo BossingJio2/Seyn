@@ -123,18 +123,37 @@ jobs:
           set -euo pipefail
           shopt -s nullglob
           apks=(app/build/outputs/apk/prod/release/*arm64-v8a*.apk)
-          test "${#apks[@]}" -eq 1
-          TOOLS="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n1)"
-          signer=$("$TOOLS/apksigner" verify --print-certs "${apks[0]}" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
-          [[ "$signer" =~ ^[0-9a-fA-F]{64}$ ]]
+          if [ "${#apks[@]}" -ne 1 ]; then
+            echo "::error::Expected one ARM64 APK, found ${#apks[@]}"
+            find app/build/outputs/apk/prod/release -maxdepth 2 -type f -printf '%f\n'
+            exit 1
+          fi
+          # Select a fully installed build-tools directory, not a preview/partial directory.
+          TOOLS=""
+          while IFS= read -r candidate; do
+            if [ -x "$candidate/apksigner" ] && [ -x "$candidate/aapt" ]; then
+              TOOLS="$candidate"
+              break
+            fi
+          done < <(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -Vr)
+          test -n "$TOOLS" || { echo "::error::No usable Android build tools"; exit 1; }
+          echo "Inspecting ${apks[0]} with $TOOLS"
+          # Do not weaken verification. Show the verifier output and normalize the public certificate digest.
+          cert_info=$("$TOOLS/apksigner" verify --verbose --print-certs "${apks[0]}")
+          printf '%s\n' "$cert_info"
+          signer=$(printf '%s\n' "$cert_info" | python3 -c 'import re,sys; rows=sys.stdin.read(); matches=re.findall(r"(?im)^[ \t]*(?:Signer\s*#\s*1|Signer\s+1)\s+certificate\s+SHA[- ]?256\s+digest\s*:\s*([0-9a-f:]+)[ \t\r]*$", rows); print(matches[0].replace(":", "").lower() if len(matches)==1 else "")')
+          [[ "$signer" =~ ^[0-9a-f]{64}$ ]] || { echo "::error::APK signature verified but signer SHA-256 digest could not be read"; exit 1; }
           echo "signer=$signer" >> "$GITHUB_OUTPUT"
           badging=$("$TOOLS/aapt" dump badging "${apks[0]}")
-          package=$(printf '%s\n' "$badging" | grep '^package:' | head -1)
-          [[ "$package" == *"name='com.seyn.music'"* ]]
-          version=$(printf '%s' "$package" | sed -n "s/.*versionName='\([^']*\)'.*/\1/p")
-          code=$(printf '%s' "$package" | sed -n "s/.*versionCode='\([^']*\)'.*/\1/p")
-          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          [[ "$code" =~ ^[0-9]+$ ]]
+          package=$(printf '%s\n' "$badging" | awk '/^package:/ && !found {print; found=1}')
+          printf '%s\n' "$package"
+          [[ "$package" == *"name='com.seyn.music'"* ]] || { echo "::error::Wrong or missing APK package name"; exit 1; }
+          # Extract with Python to avoid sed/backreference portability or accidental matching of other manifest fields.
+          version=$(printf '%s' "$package" | python3 -c 'import re,sys; m=re.search(r"\bversionName=\x27([^\x27]+)\x27",sys.stdin.read()); print(m.group(1) if m else "")')
+          code=$(printf '%s' "$package" | python3 -c 'import re,sys; m=re.search(r"\bversionCode=\x27([0-9]+)\x27",sys.stdin.read()); print(m.group(1) if m else "")')
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Invalid Android release version: $version"; exit 1; }
+          [[ "$code" =~ ^[0-9]+$ ]] || { echo "::error::Invalid Android version code: $code"; exit 1; }
+          echo "APK identity verified: com.seyn.music, version $version ($code)"
           mkdir -p seyn-artifacts
           cp "${apks[0]}" seyn-artifacts/Seyn-Android-arm64.apk
           echo "version=$version" >> "$GITHUB_OUTPUT"
