@@ -4,6 +4,8 @@ import type { Track } from '@/data/music/types';
 import { extensionQueryKey } from '@/extension/useExtension';
 import { artworkAtPixels } from '@/lib/artwork';
 import { queryClient } from '@/lib/queryClient';
+import {useMeter,useTone} from '@/studio/audio';
+import {recordTime,tuneStation,usePrefs} from '@/studio/history';
 import { extendStation } from '@/playback/queue/builder';
 import {
   applyJump,
@@ -941,7 +943,7 @@ export const usePlayer = create<PlayerState>()((set, get) => ({
       if (myRadioToken !== radioToken || !now.radioActive || now.queue[now.index]?.track.videoId !== track.videoId) return;
       const extra = extendStation(
         now.queue.map((e) => e.track),
-        candidates,
+        tuneStation(now.queue.map(e=>e.track),candidates),
         RADIO_LENGTH,
         seedIsVideo && !musicOnlyActive(),
       );
@@ -1681,7 +1683,7 @@ function refillAutoplay(force = false, anySeed = false): Promise<void> {
       const current = usePlayer.getState();
       const extra = extendStation(
         current.queue.map((e) => e.track),
-        candidates,
+        tuneStation(current.queue.map(e=>e.track),candidates),
         needed,
         // Music-only stations stay on catalogue cuts even when a video seeded them.
         seedIsVideo && !musicOnlyActive(),
@@ -2297,7 +2299,10 @@ function bindElement(deck: Deck, n: number) {
     if (prefetching && !prefetching.startPlay) return;
     if (usePlayer.getState().status === 'error' && status !== 'playing') return;
     usePlayer.setState({ status });
-    if (status === 'playing') syncAutomix();
+    if (status === 'playing') {
+      syncAutomix();
+      if(useTone.getState().enabled) armStudio();
+    }
   };
   element.addEventListener('playing', () => {
     set('playing');
@@ -2647,3 +2652,35 @@ usePlayer.subscribe((state, before) => {
   if (karaokeSong === null) karaokeSong = song;
   else if (song !== null && song !== karaokeSong) useKaraoke.setState({ on: false });
 });
+
+
+// Studio shares AutoMix's context so a media element is never routed twice.
+export function armStudio() {
+  if(!decks || decks[active]?.engine.isExclusiveActive() || usePlayer.getState().status!=='playing')return;
+  void ensureAutomix().then(g=>g?.ctx.resume()).catch(()=>{
+    useMeter.setState({error:'Cannot start the audio rack. Check the output device.'});
+  });
+}
+useTone.subscribe((t,last)=>{if(t.enabled&&!last.enabled)armStudio();});
+
+let replayClock:ReturnType<typeof setInterval>|undefined;
+let stamp=0;
+let listening:NowPlaying|null=null;
+function flushListening(){
+  const now=performance.now();
+  if(listening)recordTime(listening,Math.min(30,(now-stamp)/1000));
+  stamp=now;
+}
+function refreshListening(){
+  const {record,privateMode}=usePrefs.getState();
+  const s=usePlayer.getState();
+  const next=record&&!privateMode&&s.status==='playing'?s.nowPlaying:null;
+  if(next?.videoId===listening?.videoId)return;
+  flushListening();
+  listening=next;
+  clearInterval(replayClock);
+  if(next)replayClock=setInterval(flushListening,15000);
+}
+usePlayer.subscribe(refreshListening);
+usePrefs.subscribe(refreshListening);
+if(typeof window!=='undefined') window.addEventListener('pagehide',flushListening);

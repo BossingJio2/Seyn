@@ -76,7 +76,8 @@ export default function SettingsPage() {
   const desktopMatch = config.desktop && (match('Desktop') || match('Tray') || match('Menu Bar'));
   const playbackMatch =
     match('Playback') || (config.desktop && (match('Bit-Perfect') || match('Bit Perfect') || match('DAC') || match('WASAPI')));
-  const generalMatch =
+  const studioMatch = ['Seyn Studio','Audio Studio','DJ Studio','Replay','Equalizer','DSP','Vinyl','Analyzer'].some(match);
+  const generalMatch = studioMatch ||
     addonsMatch ||
     desktopMatch ||
     playbackMatch ||
@@ -134,6 +135,7 @@ export default function SettingsPage() {
         {/* General settings */}
         {generalMatch && (
           <Card>
+            {studioMatch && <LinkRow to="/studio" icon={<Monitor size={20}/>} title="Seyn Studio" value="Equalizer, DJ decks and Replay" />}
             {addonsMatch && <AddonsLinkRow />}
             {match('Downloads') && (
               <LinkRow to="/settings/downloads" icon={<Download size={20} />} title="Downloads" value="Offline playback" />

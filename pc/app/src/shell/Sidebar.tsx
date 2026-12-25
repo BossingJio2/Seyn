@@ -1,4 +1,4 @@
-import { ArrowUpRight, CircleArrowDown, ListMusic, Settings } from 'lucide-react';
+import { AudioLines, ArrowUpRight, CircleArrowDown, ListMusic, Settings } from 'lucide-react';
 import type { CSSProperties, MouseEvent } from 'react';
 import { MdOutlineExtension } from 'react-icons/md';
 import { useLocation, useNavigate } from 'react-router';
@@ -44,7 +44,9 @@ interface NavItem {
   Icon: (props: NavIconProps) => React.ReactNode;
 }
 
+const studioItem: NavItem = {to:'/studio',label:'Seyn Studio',Icon:()=> <AudioLines size={21}/>};
 const PRIMARY: NavItem[] = [
+  studioItem,
   { to: '/search', label: 'Search', Icon: SearchIcon },
   { to: '/home', label: 'Home', Icon: HomeIcon },
   { to: '/new', label: 'New', Icon: NewIcon },
@@ -67,7 +69,7 @@ const LIBRARY: NavItem[] = [
   { to: '/downloads', label: 'Downloads', Icon: DownloadsNavIcon },
 ];
 
-const DOWNLOADS_ONLY: NavItem[] = [{ to: '/downloads', label: 'Downloads', Icon: DownloadsNavIcon }];
+const DOWNLOADS_ONLY: NavItem[] = [studioItem, { to: '/downloads', label: 'Downloads', Icon: DownloadsNavIcon }];
 
 // A sidebar row; NavLink sets aria-current on the page's own row.
 const item =

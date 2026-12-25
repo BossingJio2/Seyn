@@ -1,0 +1,9 @@
+@keyframes seyn-spin{to{transform:rotate(1turn)}}
+[data-seyn-skin=Vinyl],[data-seyn-skin=CD]{border-radius:50%!important;overflow:hidden;background:repeating-radial-gradient(#111018 0 2px,#272632 3px 4px);animation:seyn-spin 12s linear infinite}
+[data-seyn-skin=CD]{background:conic-gradient(#ccc,#bdeeff,#ebc5fa,#fff,#b3bdd0,#c9fff5,#ccc)}
+[data-seyn-skin=Vinyl]>img,[data-seyn-skin=CD]>img{clip-path:circle(22%)}
+[data-seyn-skin=CD]>img{clip-path:circle(36%)}
+[data-seyn-skin=Vinyl]:after,[data-seyn-skin=CD]:after{content:'';position:absolute;inset:48%;background:#181620;border:2px solid #ccc;border-radius:50%}
+[data-seyn-skin=Poster]{border:9px solid #fff;border-radius:2px!important;overflow:hidden}
+[data-seyn-skin=Poster]:after{content:attr(data-title);position:absolute;bottom:0;left:0;right:0;background:linear-gradient(transparent,#101018eb);padding:20% 6% 5%;font-size:clamp(16px,2vw,36px);font-weight:800;line-height:1.12;color:#fff;overflow-wrap:anywhere}
+@media(prefers-reduced-motion:reduce){[data-seyn-skin]{animation:none}}
