@@ -5,10 +5,13 @@ const assert=require('node:assert/strict');
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 const fail=e=>{console.error('Studio smoke failed',String(e));app.exit(1);};
 setTimeout(()=>fail('Timed out waiting for the main window'),60000);
-app.once('browser-window-created',(_,win)=>{
+app.on('browser-window-created',(_,win)=>{
   const wc=win.webContents;
   wc.on('console-message',(_,detail)=>{if(detail?.level==='error')console.error(String(detail.message).slice(0,250));});
-  wc.once('did-finish-load',()=>exercise(win).then(()=>app.exit(0),fail));
+  wc.once('did-finish-load',()=>{
+    if(!wc.getURL().startsWith('app://bitchord/'))return;
+    exercise(win).then(()=>app.exit(0),fail);
+  });
 });
 async function exercise(win){
   const wc=win.webContents;
