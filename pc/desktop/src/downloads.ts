@@ -486,10 +486,15 @@ export async function listDownloads(): Promise<ListedDownloadFile[]> {
     }),
   );
   const seen=new Set(results.map(item=>item?.path));
-  for(const root of roots()){
+  const folders=roots(),visited=new Set<string>();
+  for(const root of folders){
+    if(visited.has(root))continue;
+    visited.add(root);
+    try{if(realpathSync(root)!==root)continue;}catch{continue;}
     const files=await readdir(root,{withFileTypes:true}).catch(()=>[]);
     for(const item of files){
       const path=join(root,item.name);
+      if(item.isDirectory()&&!item.isSymbolicLink()&&libraryFolders().recursive){folders.push(path);continue;}
       if(!item.isFile()||seen.has(path)||!AUDIO_EXTENSIONS.has(extname(path).toLowerCase()))continue;
       seen.add(path);
       const name=register(path);
@@ -578,7 +583,10 @@ function register(path:string){
 function external(key:string){
   const path=links.get(key)??key;
   try{
-    if(!AUDIO_EXTENSIONS.has(extname(path).toLowerCase())||!roots().includes(join(path,'..')))return null;
+    if(!AUDIO_EXTENSIONS.has(extname(path).toLowerCase())||!roots().some(root=>{
+      const rel=relative(root,path);
+      return !!rel&&!isAbsolute(rel)&&rel!=='..'&&!rel.startsWith('..'+sep)&&(libraryFolders().recursive||!rel.includes(sep));
+    }))return null;
     return realpathSync(path)===path?path:null;
   }catch{return null;}
 }

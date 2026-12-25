@@ -2,7 +2,7 @@ import {mkdirSync,readFileSync,writeFileSync,realpathSync} from 'node:fs';
 import {join} from 'node:path';
 import {ensureAppFolders} from './appPaths';
 
-type Library={roots:string[],destination:string};
+type Library={recursive?:boolean,roots:string[],destination:string};
 let state:Library|undefined;
 function file(){return join(ensureAppFolders(),'config','library-folders.json');}
 export function libraryFolders():Library{
@@ -14,9 +14,10 @@ export function libraryFolders():Library{
   }
   return state??={roots:[],destination:''};
 }
-export function modifyFolders(action:'add'|'destination'|'remove'|'reset',path:string){
+export function modifyFolders(action:'recursive'|'shallow'|'add'|'destination'|'remove'|'reset',path:string){
   const old=libraryFolders();
   const next={...old,roots:[...old.roots]};
+  if(action==='recursive'||action==='shallow')next.recursive=action==='recursive';
   if(action==='add')next.roots=Array.from(new Set([...next.roots,realpathSync(path)]));
   if(action==='remove')next.roots=next.roots.filter(p=>p!==path);
   if(action==='reset')next.destination='';

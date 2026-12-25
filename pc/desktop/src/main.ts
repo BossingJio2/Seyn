@@ -34,6 +34,7 @@ import {
   stopExclusivePlayback,
 } from './exclusiveAudio';
 import { serveConnect } from './connect/ipc';
+import {display,watchLibrary} from './studioDisplay';
 import { serveUpdates } from './updates';
 
 
@@ -351,6 +352,8 @@ app.on('second-instance', showMainWindow);
 
 /** The page's Settings → Desktop section (app/src/desktop.ts, through preload.ts). */
 async function serveDesktopSettings(): Promise<void> {
+  ipcMain.handle('seyn:display',(event,mode:unknown,data:unknown)=>fromPage(event)?display(mainWindow,mode,data):false);
+  ipcMain.on('seyn:monitor',(event,on:unknown)=>{if(fromPage(event))watchLibrary(mainWindow,on===true);});
   ipcMain.handle('seyn:folders',async(event,action:unknown,target:unknown)=>{
     if(!fromPage(event))throw Error('Unexpected window');
     const {libraryFolders,modifyFolders}=await import('./folders');
@@ -358,6 +361,7 @@ async function serveDesktopSettings(): Promise<void> {
       const picked=await dialog.showOpenDialog({properties:['openDirectory'],title:action==='add'?'Index this folder without modifying originals':'Create a dedicated Seyn downloads folder here'});
       if(!picked.canceled&&picked.filePaths[0])modifyFolders(action,picked.filePaths[0]);
     }else if(action==='remove'&&typeof target==='string')modifyFolders('remove',target);
+    else if(action==='recursive'||action==='shallow')modifyFolders(action,'');
     else if(action==='reset')modifyFolders('reset','');
     return libraryFolders();
   });

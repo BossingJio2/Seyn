@@ -24,6 +24,13 @@ import {
  */
 contextBridge.exposeInMainWorld('bitchordDesktop', {
   platform: process.platform,
+  studioDisplay:(mode:string,data?:string[])=>ipcRenderer.invoke('seyn:display',mode,data),
+  monitor:(on:boolean,callback:()=>void)=>{
+    const listener=()=>callback();
+    if(on)ipcRenderer.on('seyn:scan',listener);
+    ipcRenderer.send('seyn:monitor',on);
+    return ()=>{ipcRenderer.removeListener('seyn:scan',listener);ipcRenderer.send('seyn:monitor',false);};
+  },
   linkedName:(path:string)=>ipcRenderer.invoke('seyn:linked-name',path),
   folders:(action?:string,target?:string)=>ipcRenderer.invoke('seyn:folders',action,target),
   windowsOptions: (key?:string,on?:boolean)=>ipcRenderer.invoke('seyn:windows',key,on),

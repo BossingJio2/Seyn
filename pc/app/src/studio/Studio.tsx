@@ -4,6 +4,7 @@ import {usePlayer,armStudio} from '@/state/player';
 import {useTone,useMeter,save} from './audio';
 import {flat,frequencies,headroom,validate,type Tone} from './model';
 import {usePrefs,useReplay} from './history';
+import {Displays} from './Displays';
 import {Measure} from './Measure';
 import {Meter} from './Meter';
 import './studio.css';
@@ -130,10 +131,10 @@ export default function Studio(){
       <div className="ss-row"><button disabled={exclusive} aria-pressed={enabled} onClick={()=>useTone.setState({enabled:!enabled})}>{enabled?'DSP on · Bypass':'Enable DSP'}</button>
       <span>{exclusive?'Exclusive output bypasses DSP':status!=='playing'?'Play a song to see levels':enabled?'Processing shared output':'Dry signal'}</span></div>
       {!exclusive&&<Meter/>}<fieldset disabled={exclusive}><Rack/></fieldset></>}
-    {tab==='Personalize'&&<><Personal/><Extras/></>}
+    {tab==='Personalize'&&<><Displays/><Personal/><Extras/></>}
     {tab==='Replay'&&<Replay/>}
     {tab==='Library'&&<LibraryMix/>}
-    {tab==='Lyrics'&&<LyricsTools/>}
+    {tab==='Lyrics'&&<><Displays/><LyricsTools/></>}
     {tab==='Diagnostics'&&<Diagnostics/>}
   </div>;
 }

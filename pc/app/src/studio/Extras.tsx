@@ -13,7 +13,7 @@ export function Extras(){
   const [info,report]=useState('');
   return <section><h2>Appearance and performance</h2>
     <div className="ss-grid">
-    {([['oled','OLED black'],['compact','Compact layout'],['hideNew','Hide New in sidebar'],['atmosphere','Atmosphere · animated background'],['game','Game mode · reduce motion and analysis'],['midnight','Midnight · 10 PM to 6 AM compression'],['autoDevice','Recall saved device profiles'],['pauseDisconnect','Pause when default output changes'],['watch','Rescan Downloads every minute while visible']] as const).map(([key,name])=>
+    {([['oled','OLED black'],['compact','Compact layout'],['hideNew','Hide New in sidebar'],['atmosphere','Atmosphere · animated background'],['game','Game mode · reduce motion and analysis'],['midnight','Midnight · 10 PM to 6 AM compression'],['autoDevice','Recall saved device profiles'],['pauseDisconnect','Pause when default output changes'],['watch','Monitor music folders for changes']] as const).map(([key,name])=>
       <label key={key}><input type="checkbox" checked={p[key]} onChange={e=>set({[key]:e.target.checked})}/> {name}</label>)}
     <label>Accent <input type="color" value={p.accent||'#916bff'} onChange={e=>set({accent:e.target.value})}/></label>
     <label>Font <select value={p.font} onChange={e=>set({font:e.target.value})}>{['','Segoe UI','Arial','Georgia','Consolas'].map(s=><option key={s} value={s}>{s||'Default'}</option>)}</select></label>
@@ -92,7 +92,7 @@ export function LibraryMix(){
     {!result.length&&<p>Choose a mix and generate it. Mood and energy mixes need tagged tracks.</p>}</section></>;
 }
 function Folders(){
-  const [dirs,update]=useState<{roots:string[],destination:string}>({roots:[],destination:''});
+  const [dirs,update]=useState<{roots:string[],destination:string,recursive?:boolean}>({roots:[],destination:''});
   const [message,report]=useState('');
   async function request(action?:string,target?:string){
     try{
@@ -100,6 +100,7 @@ function Folders(){
       if(!state)return;
       update(state);
       if(action){
+        window.dispatchEvent(new Event('seyn-folders'));
         report('Scanning…');
         await (await import('@/playback/download')).syncDownloadsWithDisk();
         report('Scan complete.');
@@ -108,7 +109,8 @@ function Folders(){
   }
   useEffect(()=>{void request();},[]);
   return <section><h2>Music folders</h2>
-    <p>Additional folders are read-only. Add each folder containing tracks directly. Subfolders are not scanned.</p>
+    <p>Additional folders are read-only. Add each folder containing tracks directly. Use the subfolders option to include nested albums.</p>
+    <label><input type="checkbox" checked={!!dirs.recursive} onChange={e=>void request(e.target.checked?'recursive':'shallow')}/> Include subfolders of linked music folders</label>
     {dirs.roots.map(root=><div key={root} className="ss-score"><span>{root}</span><button onClick={()=>void request('remove',root)}>Unlink</button></div>)}
     <div className="ss-row"><button onClick={()=>void request('add')}>Add music folder</button>
       <button onClick={()=>void request('scan')}>Rescan</button></div>

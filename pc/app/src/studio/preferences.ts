@@ -72,11 +72,5 @@ export function startPreferences(){
   const stop=usePrefs.subscribe(apply);
   const timer=setInterval(apply,60000);
   navigator.mediaDevices?.addEventListener('devicechange',changed);
-  let busy=false;
-  const scan=setInterval(async()=>{
-    if(busy||!usePrefs.getState().watch||document.hidden)return;
-    busy=true;
-    try{await (await import('@/playback/download')).syncDownloadsWithDisk();}finally{busy=false;}
-  },60000);
-  return ()=>{alive=false;stop();if(night){scheduledTone();useTone.setState(night);}stopLevel();stopIndex();clearInterval(timer);clearInterval(scan);navigator.mediaDevices?.removeEventListener('devicechange',changed);};
+  return ()=>{alive=false;stop();if(night){scheduledTone();useTone.setState(night);}stopLevel();stopIndex();clearInterval(timer);navigator.mediaDevices?.removeEventListener('devicechange',changed);};
 }

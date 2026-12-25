@@ -133,7 +133,7 @@ export function LyricsTools(){
     <div className="ss-row"><button onClick={commit}>{draft.trim()?'Save for this song':'Remove override'}</button>
     {api&&<button onClick={async()=>{try{const w=await api.requestWindow({width:620,height:270});w.document.body.style.margin='0';show(w);w.onpagehide=()=>show(null);}catch{say('Floating display unavailable on this system.');}}}>Float lyrics</button>}</div></>}
     <label>Lyrics delay {offset} ms<input type="range" min={-5000} max={5000} step={100} value={offset} onChange={e=>useLyricsSettings.getState().setOffsetMs(e.target.valueAsNumber)}/></label>
-    {id&&api&&<details><summary>Second language for floating lyrics</summary>
+    {id&&<details><summary>Second language for lyrics displays</summary>
       <textarea aria-label="Second language LRC" rows={5} maxLength={250000} placeholder="Paste a translated or romanized LRC here" value={second} onChange={e=>changeSecond(e.target.value)}/>
       <button onClick={()=>{
         try{
