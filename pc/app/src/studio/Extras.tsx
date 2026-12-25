@@ -3,6 +3,7 @@ import {Link} from 'react-router';
 import {usePlayer} from '@/state/player';
 import {useDownloads} from '@/playback/downloadedStore';
 import {usePrefs,useReplay} from './history';
+import {desktop} from '@/desktop';
 import {remember} from './preferences';
 import {distribute} from './model';
 import {save} from './audio';
@@ -76,7 +77,7 @@ export function LibraryMix(){
   }
   const [result,show]=useState<Track[]>([]);
   useEffect(()=>show([]),[mode,mood,local,notes,p.privateMode]);
-  return <><section><h2>Seyn Letters · {now?.title||'Play a track first'}</h2>
+  return <><Folders/><section><h2>Seyn Letters · {now?.title||'Play a track first'}</h2>
     {now&&<><textarea rows={3} style={{width:'100%',padding:8,border:'1px solid #8886'}} placeholder="A private note for this song" value={current.note} onChange={e=>patch({note:e.target.value})}/>
     <div className="ss-row"><select aria-label="Song mood" value={current.mood} onChange={e=>patch({mood:e.target.value})}>{['','Calm','Happy','Focus','Melancholy','Workout'].map(m=><option key={m} value={m}>{m||'Choose mood'}</option>)}</select>
     <label>Energy {current.energy}<input type="range" min={1} max={10} value={current.energy} onChange={e=>patch({energy:e.target.valueAsNumber})}/></label></div></>}
@@ -89,4 +90,30 @@ export function LibraryMix(){
     <button disabled={!result.length} onClick={()=>usePlayer.getState().playTracks(result,0,{type:'other',title:mode})}>Play {result.length} tracks</button></div>
     {result.map(t=><p key={t.videoId}>{t.title} · {artist(t)}</p>)}
     {!result.length&&<p>Choose a mix and generate it. Mood and energy mixes need tagged tracks.</p>}</section></>;
+}
+function Folders(){
+  const [dirs,update]=useState<{roots:string[],destination:string}>({roots:[],destination:''});
+  const [message,report]=useState('');
+  async function request(action?:string,target?:string){
+    try{
+      const state=await desktop?.folders?.(action,target);
+      if(!state)return;
+      update(state);
+      if(action){
+        report('Scanning…');
+        await (await import('@/playback/download')).syncDownloadsWithDisk();
+        report('Scan complete.');
+      }
+    }catch{report('Could not access this folder. Check its location and permissions.');}
+  }
+  useEffect(()=>{void request();},[]);
+  return <section><h2>Music folders</h2>
+    <p>Additional folders are read-only. Add each folder containing tracks directly. Subfolders are not scanned.</p>
+    {dirs.roots.map(root=><div key={root} className="ss-score"><span>{root}</span><button onClick={()=>void request('remove',root)}>Unlink</button></div>)}
+    <div className="ss-row"><button onClick={()=>void request('add')}>Add music folder</button>
+      <button onClick={()=>void request('scan')}>Rescan</button></div>
+    <p>Save new songs in {dirs.destination||'Music / Seyn / songs'}</p>
+    <div className="ss-row"><button onClick={()=>void request('destination')}>Choose destination</button>
+      {dirs.destination&&<button onClick={()=>void request('reset')}>Restore default</button>}</div>
+    <p role="status">{message}</p></section>;
 }

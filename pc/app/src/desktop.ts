@@ -167,6 +167,7 @@ export type TrayRpcResult = {
 };
 
 export interface ListedDownloadFile {
+  trackGain?:number;albumGain?:number;
   path: string;
   fileName: string;
   stem: string;
@@ -184,7 +185,9 @@ export interface ListedDownloadFile {
 }
 
 interface DesktopApi {
-  windowsOptions?(key?:string,on?:boolean):Promise<{small:boolean,login:boolean,keys:boolean,pin:boolean}>;
+  linkedName?(path:string):Promise<string|null>;
+  folders?(action?:string,target?:string):Promise<{roots:string[],destination:string}>;
+  windowsOptions?(key?:string,on?:boolean):Promise<{software:boolean,small:boolean,login:boolean,keys:boolean,pin:boolean}>;
   platform: string;
   settings: {
     get(): Promise<DesktopSettings>;

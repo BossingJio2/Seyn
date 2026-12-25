@@ -30,3 +30,24 @@ test('duplicate filter matches both copies and respects artist',()=>{
  const rows=['A','B','a'].map(name=>({track:{title:'Test',artists:[{name}]}}));
  assert.deepEqual(duplicates(rows),[rows[0],rows[2]]);
 });
+import {readMediaTags} from '../desktop/src/mediaTags.ts';
+import {mkdtemp,writeFile,rm} from 'node:fs/promises';
+import {join} from 'node:path';
+import {tmpdir} from 'node:os';
+test('read track and album ReplayGain from synthetic FLAC comments',async()=>{
+ const folder=await mkdtemp(join(tmpdir(),'seyn-test-'));
+ try{
+   const file=join(folder,'metadata.flac');
+   const little=n=>{const b=Buffer.alloc(4);b.writeUInt32LE(n);return b;};
+   const tags=['REPLAYGAIN_TRACK_GAIN=-6.25 dB','REPLAYGAIN_ALBUM_GAIN=-4.5 dB'];
+   const data=Buffer.concat([little(0),little(tags.length),...tags.flatMap(s=>[little(s.length),Buffer.from(s)])]);
+   await writeFile(file,Buffer.concat([Buffer.from('fLaC'),Buffer.from([0,0,0,34]),Buffer.alloc(34),Buffer.from([132,0,0,data.length]),data]));
+   const meta=await readMediaTags(file);
+   assert.equal(meta.trackGain,-6.25);assert.equal(meta.albumGain,-4.5);
+ }finally{await rm(folder,{recursive:true,force:true});}
+});
+test('legacy presets import with new effects off',()=>{
+ const {exciter,surround,...old}=flat;
+ assert.deepEqual(validate(old),flat);
+ assert.throws(()=>validate({...flat,exciter:120}));
+});

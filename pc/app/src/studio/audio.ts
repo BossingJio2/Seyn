@@ -14,7 +14,14 @@ export function save(key:string,value:unknown) {
 useTone.subscribe(t=>save('tone',t));
 
 /** A dry route costs no filter work. Rebuild only when toggling the rack. */
+let gainStage:GainNode|undefined;
+let correction=0;
+export function normalize(db:number){
+  correction=Number.isFinite(db)?Math.max(-24,Math.min(6,db)):0;
+  if(gainStage)gainStage.gain.setTargetAtTime(10**(correction/20),gainStage.context.currentTime,0.03);
+}
 export function installRack(ctx:AudioContext,master:GainNode) {
+  const gain=new GainNode(ctx,{gain:10**(correction/20)});
   const meter=ctx.createAnalyser();
   meter.fftSize=4096;
   meter.connect(ctx.destination);
@@ -23,7 +30,7 @@ export function installRack(ctx:AudioContext,master:GainNode) {
   function apply(t:Tone) {
     if (!t.enabled) {
       master.disconnect();
-      master.connect(meter);
+      gain.disconnect();gainStage=undefined;master.connect(meter);
       update=undefined;
       return;
     }
@@ -82,7 +89,7 @@ export function installRack(ctx:AudioContext,master:GainNode) {
         }
       };
       input.gain.value=10**(headroom(t)/20);
-      master.disconnect(); master.connect(input);
+      gainStage=gain;gain.gain.value=10**(correction/20);master.disconnect(); master.connect(gain).connect(input);
     }
     update(t);
   }

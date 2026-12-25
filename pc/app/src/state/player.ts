@@ -649,7 +649,7 @@ function syncAutomix() {
   automixDeferred = false;
   // A party never mixes, as on the phone (CrossfadeController.mixingHeld): every
   // member would start the next track at a moment of their own.
-  if (!automix || inParty() || decks?.[active]?.engine.isExclusiveActive()) {
+  if (!automix || inParty() || getCachedDesktopSettings()?.bitPerfectAudio || decks?.[active]?.engine.isExclusiveActive()) {
     graph?.dj.stop();
     return;
   }
@@ -1502,6 +1502,7 @@ function currentPrefetchTarget() {
 
 function scheduleNextPrefetch() {
   clearPrefetchTimer();
+  if(getCachedDesktopSettings()?.bitPerfectAudio)return;
   const target = currentPrefetchTarget();
   if (!target || !decks || (!extensionReady() && !hasLocalDownload(target.entry.track.videoId))) return;
   if (nextPrefetch?.videoId === target.entry.track.videoId) return;
@@ -1770,6 +1771,7 @@ function cancelCrossfade() {
 
 /** Called as the track in front plays: within the crossfade length of its end, start the next one underneath. */
 function maybeCrossfade() {
+  if(getCachedDesktopSettings()?.bitPerfectAudio)return;
   const state = usePlayer.getState();
   if (!decks || fade || stopAfterTrack || state.automix || !state.crossfadeSec || state.status !== 'playing') return;
   // Karaoke cuts the front deck only, so tracks change with a straight cut while it is on.

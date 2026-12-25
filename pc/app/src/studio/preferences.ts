@@ -1,5 +1,6 @@
 import {usePrefs} from './history';
-import {useTone,save} from './audio';
+import {useDownloads} from '@/playback/downloadedStore';
+import {useTone,save,normalize} from './audio';
 import {validate,type Tone} from './model';
 import {desktop} from '@/desktop';
 import {usePlayer} from '@/state/player';
@@ -23,6 +24,14 @@ export async function remember(){
   return 'Saved for '+device.name;
 }
 export function startPreferences(){
+  function level(){
+    const t=usePlayer.getState().nowPlaying,p=usePrefs.getState();
+    const item=t?useDownloads.getState().meta[t.videoId]:undefined;
+    normalize(p.gainMode==='Album'?item?.albumGain??item?.trackGain??0:
+      p.gainMode==='Track'?item?.trackGain??0:p.gainMode==='Source'?-Math.max(0,t?.loudnessDb??0):0);
+  }
+  const stopLevel=usePlayer.subscribe((s,last)=>{if(s.nowPlaying!==last.nowPlaying)level();});
+  const stopIndex=useDownloads.subscribe(level);
   const root=document.documentElement;
   let last='',alive=true,night:Tone|undefined;
   async function changed(){
@@ -39,6 +48,7 @@ export function startPreferences(){
     }catch{/* Ignore damaged local profiles. */}
   }
   function apply(){
+    level();
     const p=usePrefs.getState(),hour=new Date().getHours();
     const quiet=p.midnight&&(hour>=22||hour<6);
     if(quiet&&!night){
@@ -61,5 +71,5 @@ export function startPreferences(){
     busy=true;
     try{await (await import('@/playback/download')).syncDownloadsWithDisk();}finally{busy=false;}
   },60000);
-  return ()=>{alive=false;stop();clearInterval(timer);clearInterval(scan);navigator.mediaDevices?.removeEventListener('devicechange',changed);};
+  return ()=>{alive=false;stop();stopLevel();stopIndex();clearInterval(timer);clearInterval(scan);navigator.mediaDevices?.removeEventListener('devicechange',changed);};
 }

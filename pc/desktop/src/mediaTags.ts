@@ -1,6 +1,7 @@
 import { open, type FileHandle } from 'node:fs/promises';
 
 export interface MediaFileTags {
+  trackGain?:number; albumGain?:number;
   title: string | null;
   artist: string | null;
   album: string | null;
@@ -24,7 +25,8 @@ async function readRange(handle: FileHandle, offset: number, length: number): Pr
 
 // ── FLAC ──────────────────────────────────────────────────────────────────────
 
-function parseVorbisComment(payload: Buffer): { title: string | null; artist: string | null; album: string | null } {
+function parseVorbisComment(payload: Buffer): { trackGain?:number;albumGain?:number; title: string | null; artist: string | null; album: string | null } {
+  let trackGain:number|undefined,albumGain:number|undefined;
   let title: string | null = null;
   let artist: string | null = null;
   let album: string | null = null;
@@ -47,11 +49,17 @@ function parseVorbisComment(payload: Buffer): { title: string | null; artist: st
     const key = raw.slice(0, eq).toUpperCase();
     const val = raw.slice(eq + 1).trim();
     if (!val) continue;
+    if(key==='REPLAYGAIN_TRACK_GAIN'||key==='REPLAYGAIN_ALBUM_GAIN'){
+      const gain=Number.parseFloat(val);
+      if(Number.isFinite(gain)&&Math.abs(gain)<=60){
+        if(key==='REPLAYGAIN_TRACK_GAIN')trackGain=gain;else albumGain=gain;
+      }
+    }
     if (key === 'TITLE' && !title) title = val;
     else if (key === 'ARTIST' && !artist) artist = val;
     else if (key === 'ALBUM' && !album) album = val;
   }
-  return { title, artist, album };
+  return { title, artist, album,trackGain,albumGain };
 }
 
 function parseFlacPicture(payload: Buffer): EmbeddedCover | null {
@@ -96,6 +104,7 @@ async function readFlac(handle: FileHandle, wantCover: boolean): Promise<{ tags:
       }
     } else if (type === 4) {
       const vc = parseVorbisComment(await readRange(handle, pos, len));
+      tags.trackGain=vc.trackGain; tags.albumGain=vc.albumGain;
       tags.title ??= vc.title;
       tags.artist ??= vc.artist;
       tags.album ??= vc.album;

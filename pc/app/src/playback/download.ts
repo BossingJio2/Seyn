@@ -242,6 +242,7 @@ export async function syncDownloadsWithDisk(): Promise<void> {
     };
     nextDownloaded[knownId] = file.path;
     nextMeta[knownId] = {
+      trackGain:file.trackGain,albumGain:file.albumGain,
       track,
       ext: file.ext,
       sizeBytes: file.sizeBytes,

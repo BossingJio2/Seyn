@@ -24,6 +24,8 @@ import {
  */
 contextBridge.exposeInMainWorld('bitchordDesktop', {
   platform: process.platform,
+  linkedName:(path:string)=>ipcRenderer.invoke('seyn:linked-name',path),
+  folders:(action?:string,target?:string)=>ipcRenderer.invoke('seyn:folders',action,target),
   windowsOptions: (key?:string,on?:boolean)=>ipcRenderer.invoke('seyn:windows',key,on),
   settings: {
     get: () => ipcRenderer.invoke('bitchord-desktop:settings'),

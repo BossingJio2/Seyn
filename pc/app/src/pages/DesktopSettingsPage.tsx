@@ -9,7 +9,7 @@ import { settingsUi } from './settingsStyles';
 export default function DesktopSettingsPage() {
   const settings = useDesktopSettings();
   const set = useSetDesktopSettings();
-  const [opts,update]=useState<{small:boolean,login:boolean,keys:boolean,pin:boolean}|null>(null);
+  const [opts,update]=useState<{software:boolean,small:boolean,login:boolean,keys:boolean,pin:boolean}|null>(null);
   const [problem,report]=useState('');
   function change(key?:string,on?:boolean){
     if(desktop?.platform!=='win32')return;
@@ -41,7 +41,8 @@ export default function DesktopSettingsPage() {
             <Toggle icon={<Monitor size={18}/>} label="Start with Windows" detail="Open Seyn when you sign in." checked={opts.login} onChange={on=>change('login',on)}/>
             {opts.login&&<Toggle icon={<Monitor size={18}/>} label="Start minimized" detail="Applies to sign-in launches." checked={opts.small} onChange={on=>change('small',on)}/>}
             <Toggle icon={<Monitor size={18}/>} label="Global playback shortcuts" detail="Ctrl + Alt with Space for play/pause or ← and → to change tracks." checked={opts.keys} onChange={on=>change('keys',on)}/>
-            <Toggle icon={<Monitor size={18}/>} label="Always on top" detail="Pin this window for this session." checked={opts.pin} onChange={on=>change('pin',on)}/>
+            <Toggle icon={<Monitor size={18}/>} label="Software rendering" detail="Disable hardware acceleration on next launch." checked={opts.software} onChange={on=>change('software',on)}/>
+            <Toggle icon={<Monitor size={18}/>} label="Always on top"  detail="Pin this window for this session." checked={opts.pin} onChange={on=>change('pin',on)}/>
           </>}
           {problem&&<p role="alert">{problem}</p>}
         </section>
