@@ -1,0 +1,92 @@
+import {useState,useEffect} from 'react';
+import {Link} from 'react-router';
+import {usePlayer} from '@/state/player';
+import {useDownloads} from '@/playback/downloadedStore';
+import {usePrefs,useReplay} from './history';
+import {remember} from './preferences';
+import {distribute} from './model';
+import {save} from './audio';
+import type {Track} from '@/data/music/types';
+export function Extras(){
+  const p=usePrefs(),set=usePrefs.setState;
+  const [info,report]=useState('');
+  return <section><h2>Appearance and performance</h2>
+    <div className="ss-grid">
+    {([['oled','OLED black'],['compact','Compact layout'],['hideNew','Hide New in sidebar'],['atmosphere','Atmosphere · animated background'],['game','Game mode · reduce motion and analysis'],['midnight','Midnight · 10 PM to 6 AM compression'],['autoDevice','Recall saved device profiles'],['pauseDisconnect','Pause when default output changes'],['watch','Rescan Downloads every minute while visible']] as const).map(([key,name])=>
+      <label key={key}><input type="checkbox" checked={p[key]} onChange={e=>set({[key]:e.target.checked})}/> {name}</label>)}
+    <label>Accent <input type="color" value={p.accent||'#916bff'} onChange={e=>set({accent:e.target.value})}/></label>
+    <label>Font <select value={p.font} onChange={e=>set({font:e.target.value})}>{['','Segoe UI','Arial','Georgia','Consolas'].map(s=><option key={s} value={s}>{s||'Default'}</option>)}</select></label>
+    <label>Glass blur · {p.blur}px<input type="range" min={0} max={40} value={p.blur} onChange={e=>set({blur:e.target.valueAsNumber})}/></label>
+    <label>Download names <select value={p.template} onChange={e=>set({template:e.target.value})}>{['Artist - Title','Title','Album - Title'].map(s=><option key={s}>{s}</option>)}</select></label>
+    </div>
+    <button onClick={()=>void remember().then(report).catch(()=>report('Output unavailable.'))}>Save EQ and volume for current Windows output</button>
+    <p role="status">{info}</p>
+    <div className="ss-row"><Link to="/settings/desktop">Windows settings →</Link><Link to="/settings/connect">Connect to phone →</Link></div>
+    </section>;
+}
+type Rows=ReturnType<typeof useReplay.getState>['rows'];
+export function Recap({rows}:{rows:Rows}){
+  const days=new Map<string,number>(),formats=new Map<string,number>();
+  for(const e of rows){days.set(e.day,(days.get(e.day)??0)+e.seconds);const f=e.quality||'Unreported';formats.set(f,(formats.get(f)??0)+e.seconds);}
+  const ordered=[...days.keys()].sort();
+  let streak=0,best=0,last=0;
+  for(const day of ordered){const n=Date.parse(day);streak=n-last===86400000?streak+1:1;last=n;best=Math.max(best,streak);}
+  function card(){
+    const c=document.createElement('canvas');c.width=1080;c.height=1080;
+    const g=c.getContext('2d')!;const gradient=g.createLinearGradient(0,0,1080,1080);
+    gradient.addColorStop(0,'#18132c');gradient.addColorStop(1,'#533b91');g.fillStyle=gradient;g.fillRect(0,0,1080,1080);
+    g.fillStyle='#d5c7ff';g.font='bold 54px sans-serif';g.fillText('Seyn   /   Replay',70,140);
+    g.fillStyle='white';g.font='bold 90px sans-serif';g.fillText(Math.round(rows.reduce((s,e)=>s+e.seconds,0)/60)+' minutes',70,360,940);
+    g.font='42px sans-serif';g.fillText(days.size+' listening days   ·   '+best+' day best streak',70,450,940);
+    const totals=new Map<string,number>();for(const row of rows)totals.set(row.artist,(totals.get(row.artist)??0)+row.seconds);
+    [...totals].sort((a,b)=>b[1]-a[1]).slice(0,5).forEach(([a],i)=>g.fillText(a,70,605+78*i,940));
+    const link=document.createElement('a');link.download='Seyn-Replay.png';link.href=c.toDataURL();link.click();
+  }
+  return <><p>{days.size} listening days · Best streak {best} days · {rows.reduce((n,r)=>n+(r.plays??0),0)} starts</p>
+    <div style={{display:'flex',gap:3,flexWrap:'wrap'}}>{ordered.map(d=><span key={d} title={d+' · '+Math.round(days.get(d)!/60)+' min'} style={{background:'#9877ff',borderRadius:3,width:14,height:14,opacity:Math.min(1,.2+days.get(d)!/3600)}}/>)}</div>
+    <div className="ss-row"><button disabled={!rows.length} onClick={card}>Save recap PNG</button>
+    <details><summary>Audio formats</summary>{[...formats].map(([k,v])=><p key={k}>{k} · {Math.round(v/60)} min</p>)}</details></div></>;
+}
+type Tag={mood:string,energy:number,note:string};
+const initial:Tag={mood:'',energy:5,note:''};
+function tags():Record<string,Tag>{try{return JSON.parse(localStorage.getItem('seyn.tags')||'{}');}catch{return {};}}
+export function LibraryMix(){
+  const meta=useDownloads(s=>s.meta),queue=usePlayer(s=>s.queue),now=usePlayer(s=>s.nowPlaying);
+  const rows=useReplay(s=>s.rows),p=usePrefs();
+  const [notes,change]=useState(tags),[mode,pick]=useState('Smart Shuffle'),[mood,choose]=useState('Calm'),[local,limit]=useState(false);
+  const current=now?notes[now.videoId]??initial:initial;
+  function patch(v:Partial<Tag>){
+    if(!now)return;const next={...notes,[now.videoId]:{...current,...v}};change(next);save('tags',next);
+  }
+  const pool=Array.from(new Map([...Object.values(meta).map(m=>m.track),...(local?[]:queue.map(e=>e.track))].map(t=>[t.videoId,t])).values());
+  const recent=new Map<string,string>(),seconds=new Map<string,number>();
+  if(!p.privateMode)for(const row of rows){if(!recent.has(row.id))recent.set(row.id,row.day);seconds.set(row.id,(seconds.get(row.id)??0)+row.seconds);}
+  const hour=new Date().getHours();
+  const target=mode==='Time of day'?(hour<6||hour>=21?2:hour<12?6:8):current.energy;
+  const energy=(t:Track)=>notes[t.videoId]?.energy??5;
+  const artist=(t:Track)=>t.artists[0]?.name??'';
+  function build(){
+    const items=pool.filter(t=>t.videoId!==now?.videoId&&!t.unavailable);
+    for(let i=items.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[items[i],items[j]]=[items[j]!,items[i]!];}
+    if(mode==='Mood Mix')return items.filter(t=>notes[t.videoId]?.mood===mood);
+    if(mode==='Journey')return items.filter(t=>notes[t.videoId]).sort((a,b)=>energy(a)-energy(b));
+    if(mode==='Time Capsule')return items.filter(t=>recent.has(t.videoId)).sort((a,b)=>recent.get(a.videoId)!.localeCompare(recent.get(b.videoId)!));
+    if(mode==='Smart Shuffle')return distribute(items.sort((a,b)=>(seconds.get(a.videoId)??0)-(seconds.get(b.videoId)??0)),[],Math.max(p.gap,1),artist);
+    return items.filter(t=>notes[t.videoId]).sort((a,b)=>Math.abs(energy(a)-target)-Math.abs(energy(b)-target));
+  }
+  const [result,show]=useState<Track[]>([]);
+  useEffect(()=>show([]),[mode,mood,local,notes,p.privateMode]);
+  return <><section><h2>Seyn Letters · {now?.title||'Play a track first'}</h2>
+    {now&&<><textarea rows={3} style={{width:'100%',padding:8,border:'1px solid #8886'}} placeholder="A private note for this song" value={current.note} onChange={e=>patch({note:e.target.value})}/>
+    <div className="ss-row"><select aria-label="Song mood" value={current.mood} onChange={e=>patch({mood:e.target.value})}>{['','Calm','Happy','Focus','Melancholy','Workout'].map(m=><option key={m} value={m}>{m||'Choose mood'}</option>)}</select>
+    <label>Energy {current.energy}<input type="range" min={1} max={10} value={current.energy} onChange={e=>patch({energy:e.target.valueAsNumber})}/></label></div></>}
+    <p>Tags and notes stay on this computer. Journey orders tagged songs from low to high energy.</p></section>
+    <section><h2>Build a mix</h2><p>Uses {pool.length} songs from Downloads and your queue. Time Capsule uses local Replay history.</p>
+    <div className="ss-row"><select value={mode} onChange={e=>pick(e.target.value)}>{['Smart Shuffle','Mood Mix','Energy match','Time of day','Time Capsule','Journey'].map(m=><option key={m}>{m}</option>)}</select>
+    {mode==='Mood Mix'&&<select value={mood} onChange={e=>choose(e.target.value)}>{['Calm','Happy','Focus','Melancholy','Workout'].map(m=><option key={m}>{m}</option>)}</select>}
+    <label><input type="checkbox" checked={local} onChange={e=>limit(e.target.checked)}/> Downloads only</label>
+    <button onClick={()=>show(build().slice(0,50))}>Generate</button>
+    <button disabled={!result.length} onClick={()=>usePlayer.getState().playTracks(result,0,{type:'other',title:mode})}>Play {result.length} tracks</button></div>
+    {result.map(t=><p key={t.videoId}>{t.title} · {artist(t)}</p>)}
+    {!result.length&&<p>Choose a mix and generate it. Mood and energy mixes need tagged tracks.</p>}</section></>;
+}

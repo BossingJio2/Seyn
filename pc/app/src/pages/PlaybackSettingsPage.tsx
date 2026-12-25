@@ -4,7 +4,7 @@ import { PageHeader } from '@/components/PageHeader';
 import { Select } from '@/components/Select';
 import { config } from '@/config';
 import {
-  BIT_PERFECT_HIDDEN,
+  desktop, BIT_PERFECT_HIDDEN,
   isBitPerfectBypassActive,
   isBitPerfectEligibleDevice,
   isBluetoothOutputDevice,
@@ -50,8 +50,8 @@ export default function PlaybackSettingsPage() {
   const deviceId = settings.data?.bitPerfectDeviceId ?? null;
   const exclusiveState = usePlayer((s) => s.exclusiveState);
   // Windows-only (WASAPI Exclusive): macOS and Linux never see this section.
-  // Hidden for now (BIT_PERFECT_HIDDEN in desktop.ts).
-  const supportsPlatformAudio = !BIT_PERFECT_HIDDEN && config.desktop && caps?.backend === 'wasapi';
+
+  const supportsPlatformAudio = !BIT_PERFECT_HIDDEN && config.desktop && desktop?.platform === 'win32';
 
   const devices = useExclusiveDevices(Boolean(supportsPlatformAudio && exclusiveSupported.data));
 
@@ -214,7 +214,7 @@ export default function PlaybackSettingsPage() {
                 }
                 icon={<BitPerfectMark className="h-3 w-[18px]" />}
                 checked={exclusiveOn}
-                disabled={!exclusiveSupported.data}
+                disabled={set.isPending || !settings.data || (!exclusiveOn && !exclusiveSupported.data)}
                 onChange={(on) => {
                   set.mutate({ bitPerfectAudio: on }, { onSuccess: reloadForModeSwitch });
                 }}
@@ -262,7 +262,7 @@ export default function PlaybackSettingsPage() {
               )}
             </section>
             <p className={settingsUi.footer}>
-              Experimental Windows feature. While WASAPI Exclusive is active, BitChord locks the chosen DAC at the track’s sample rate and
+              Lower the hardware volume before enabling. Exclusive output skips all Seyn DSP including the limiter. Bluetooth uses shared playback. While WASAPI Exclusive is active, BitChord locks the chosen DAC at the track’s sample rate and
               bypasses app digital volume, Crossfade, and Automix DSP. Other Windows apps cannot play to that exclusive endpoint until
               playback pauses or switches back.
             </p>

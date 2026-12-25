@@ -1,0 +1,23 @@
+.seyn-studio{max-width:1160px;margin:auto;padding:12px clamp(14px,3vw,46px) 120px;font-size:14px;--line:color-mix(in srgb,currentColor 12%,transparent);accent-color:#9270f6}
+.seyn-studio section{background:color-mix(in srgb,currentColor 4%,transparent);border:1px solid var(--line);padding:20px;border-radius:18px;margin:14px 0;min-width:0}
+.seyn-studio h2{font-size:19px;font-weight:650;margin:18px 0 12px}
+.seyn-studio h2:first-child{margin-top:0}
+.seyn-studio p,.seyn-studio small{opacity:.78;margin:8px 0}
+.ss-row,.ss-score{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 0}
+.ss-score{justify-content:space-between;border-bottom:1px solid var(--line);padding-bottom:8px}
+.ss-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:16px;margin:16px 0}
+.seyn-studio :is(button,select,input:not([type]),input[type=number]),.ss-file{background:color-mix(in srgb,currentColor 7%,transparent);padding:8px 13px;border-radius:10px;border:1px solid var(--line);cursor:pointer;font-weight:550}
+.seyn-studio button:disabled{opacity:.45;cursor:default}
+.seyn-studio button:hover,.ss-file:hover{border-color:#9270f6}
+.seyn-studio button[aria-pressed=true]{background:#6744ca;color:white}
+.seyn-studio option{color:#15151b}
+.seyn-studio input[type=range]{display:block;width:100%;cursor:pointer;margin:7px 0}
+.ss-file{position:relative;overflow:hidden}
+.ss-file input{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}
+.ss-file:focus-within{outline:2px solid #987aff}
+.ss-range output{float:right;font-variant-numeric:tabular-nums}
+.ss-bands{display:grid;grid-template-columns:repeat(31,minmax(28px,1fr));font-size:10px;text-align:center;font-variant-numeric:tabular-nums}
+.ss-bands label{display:flex;align-items:center;flex-direction:column}
+.ss-bands input[type=range]{writing-mode:vertical-lr;direction:rtl;height:150px;width:20px}
+.ss-disc{margin:16px auto;width:min(88%,240px);aspect-ratio:1;border:6px solid #393644;border-radius:50%;background:repeating-radial-gradient(#14121d 0 2px,#2a2735 3px 4px);display:grid;place-items:center;touch-action:none;cursor:ew-resize;user-select:none}
+.ss-disc div{display:grid;place-items:center;width:40%;aspect-ratio:1;background:linear-gradient(135deg,#cdbaff,#5742bd);border-radius:50%;color:white;font-size:28px;font-weight:700;border-top:4px solid white}

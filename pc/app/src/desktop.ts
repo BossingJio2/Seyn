@@ -184,6 +184,7 @@ export interface ListedDownloadFile {
 }
 
 interface DesktopApi {
+  windowsOptions?(key?:string,on?:boolean):Promise<{small:boolean,login:boolean,keys:boolean,pin:boolean}>;
   platform: string;
   settings: {
     get(): Promise<DesktopSettings>;
@@ -310,13 +311,8 @@ const exclusiveSupportedKey = ['desktop', 'exclusiveSupported'] as const;
 const exclusiveCapabilitiesKey = ['desktop', 'exclusiveCapabilities'] as const;
 export const exclusiveDevicesKey = ['desktop', 'exclusiveDevices'] as const;
 
-/**
- * Bit-Perfect is hidden for now: Settings → Playback leaves out its section,
- * and the app reads the setting as off everywhere, so nobody is left with it
- * switched on and no way to switch it off. The saved choice is kept in the
- * desktop settings file; set this back to false to bring it all back.
- */
-export const BIT_PERFECT_HIDDEN = true;
+// The native Windows backend reports availability independently of the user preference.
+export const BIT_PERFECT_HIDDEN = false;
 
 function withHiddenFeatures(settings: DesktopSettings | null): DesktopSettings | null {
   return settings && BIT_PERFECT_HIDDEN ? { ...settings, bitPerfectAudio: false } : settings;

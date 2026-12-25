@@ -693,7 +693,9 @@ export async function downloadTrack(track: Track, options?: DownloadTrackOptions
     if (abort.signal.aborted) return false;
 
     const artist = enriched.artists.map((a) => a.name).join(', ') || initialArtists;
-    const fileName = artist ? `${artist} - ${enriched.title}` : fallbackName;
+    const scheme=localStorage.getItem('seyn.filename');
+    const fileName = scheme==='Title' ? enriched.title : scheme==='Album - Title' && enriched.album?.name ?
+      enriched.album.name+' - '+enriched.title : artist ? `${artist} - ${enriched.title}` : fallbackName;
     const plainLyrics = resolvedLyrics?.lines.length
       ? (resolvedLyrics.lrc ?? writeLrc(resolvedLyrics.lines))
       : null;

@@ -44,7 +44,9 @@ function FullScreenHost() {
     </Suspense>
   );
 }
+import {startPreferences} from '@/studio/preferences';
 export function AppShell() {
+  useEffect(startPreferences,[]);
   const navigate = useNavigate();
   useKeyboardShortcuts();
   useDiscordPresence();

@@ -1,0 +1,65 @@
+import {usePrefs} from './history';
+import {useTone,save} from './audio';
+import {validate,type Tone} from './model';
+import {desktop} from '@/desktop';
+import {usePlayer} from '@/state/player';
+import './skin.css';
+
+type Profile={tone:Tone,volume:number};
+function profiles():Record<string,Profile>{
+  try{return JSON.parse(localStorage.getItem('seyn.outputs')||'{}');}catch{return {};}
+}
+async function output(){
+  const devices=await desktop?.exclusiveAudio?.listDevices();
+  return devices?.find(d=>d.isDefault);
+}
+export async function remember(){
+  const device=await output();
+  if(!device)return 'No default WASAPI output detected.';
+  const items=profiles();
+  items[device.id]={tone:useTone.getState(),volume:usePlayer.getState().volume};
+  save('outputs',items);
+  usePrefs.setState({autoDevice:true});
+  return 'Saved for '+device.name;
+}
+export function startPreferences(){
+  const root=document.documentElement;
+  let last='',alive=true,night:Tone|undefined;
+  async function changed(){
+    const device=await output().catch(()=>undefined);
+    if(!alive||!device||last===device.id)return;
+    const prefs=usePrefs.getState(),player=usePlayer.getState();
+    if(last&&prefs.pauseDisconnect&&player.status==='playing')player.togglePlay();
+    last=device.id;
+    const entry=profiles()[last];
+    if(!entry||!prefs.autoDevice||player.exclusiveState?.active)return;
+    try{
+      useTone.setState(validate(entry.tone));
+      if(!player.muted&&Number.isFinite(entry.volume))player.setVolume(entry.volume);
+    }catch{/* Ignore damaged local profiles. */}
+  }
+  function apply(){
+    const p=usePrefs.getState(),hour=new Date().getHours();
+    const quiet=p.midnight&&(hour>=22||hour<6);
+    if(quiet&&!night){
+      night=useTone.getState();
+      useTone.setState({compressor:true,threshold:-32,ratio:6,preamp:Math.min(-4,night.preamp),enabled:true});
+    }else if(!quiet&&night){useTone.setState(night);night=undefined;}
+    root.dataset.seyn=[p.oled?'oled':'',p.game?'game':'',p.compact?'compact':'',p.focus?'focus':'',p.atmosphere&&!p.game&&!quiet?'ambient':'',quiet?'night':''].join(' ');
+    if(p.accent)root.style.setProperty('--keyColor',p.accent);else root.style.removeProperty('--keyColor');
+    root.style.setProperty('--seyn-font',p.font||'inherit');
+    root.style.setProperty('--seyn-blur',p.blur+'px');
+    localStorage.setItem('seyn.filename',p.template);
+  }
+  apply();void changed();
+  const stop=usePrefs.subscribe(apply);
+  const timer=setInterval(apply,60000);
+  navigator.mediaDevices?.addEventListener('devicechange',changed);
+  let busy=false;
+  const scan=setInterval(async()=>{
+    if(busy||!usePrefs.getState().watch||document.hidden)return;
+    busy=true;
+    try{await (await import('@/playback/download')).syncDownloadsWithDisk();}finally{busy=false;}
+  },60000);
+  return ()=>{alive=false;stop();clearInterval(timer);clearInterval(scan);navigator.mediaDevices?.removeEventListener('devicechange',changed);};
+}

@@ -135,6 +135,10 @@ export async function lookupLyrics(
   track: LyricsTrack,
   { only, ignoreLocal, onSource }: LookupOptions = {},
 ): Promise<LyricsResult | null> {
+  if(!only&&!ignoreLocal&&typeof localStorage!=='undefined'){
+    const custom=localStorage.getItem('seyn.lrc.'+track.videoId);
+    if(custom){const parsed=parseSavedLyrics('lrc',custom);if(parsed?.lines.length)return toResult('local',parsed);}
+  }
   const savedPath = !only && !ignoreLocal ? (useDownloads.getState().downloaded[track.videoId] ?? null) : null;
   const sequence = only ? [only] : enabledSources();
   if (!sequence.length && !savedPath) return null;

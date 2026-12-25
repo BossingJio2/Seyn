@@ -1,4 +1,4 @@
-import { ArrowUpRight, CircleArrowDown, ListMusic, Settings } from 'lucide-react';
+import { AudioLines, ArrowUpRight, CircleArrowDown, ListMusic, Settings } from 'lucide-react';
 import type { CSSProperties, MouseEvent } from 'react';
 import { MdOutlineExtension } from 'react-icons/md';
 import { useLocation, useNavigate } from 'react-router';
@@ -44,7 +44,9 @@ interface NavItem {
   Icon: (props: NavIconProps) => React.ReactNode;
 }
 
+const studioItem: NavItem = {to:'/studio',label:'Seyn Studio',Icon:()=> <AudioLines size={21}/>};
 const PRIMARY: NavItem[] = [
+  studioItem,
   { to: '/search', label: 'Search', Icon: SearchIcon },
   { to: '/home', label: 'Home', Icon: HomeIcon },
   { to: '/new', label: 'New', Icon: NewIcon },
@@ -67,7 +69,7 @@ const LIBRARY: NavItem[] = [
   { to: '/downloads', label: 'Downloads', Icon: DownloadsNavIcon },
 ];
 
-const DOWNLOADS_ONLY: NavItem[] = [{ to: '/downloads', label: 'Downloads', Icon: DownloadsNavIcon }];
+const DOWNLOADS_ONLY: NavItem[] = [studioItem, { to: '/downloads', label: 'Downloads', Icon: DownloadsNavIcon }];
 
 // A sidebar row; NavLink sets aria-current on the page's own row.
 const item =
@@ -225,7 +227,9 @@ function SpotifyNav({ onNavigate }: { onNavigate: () => void }) {
 const MAC_TRAFFIC_LIGHTS = desktop?.platform === 'darwin';
 
 /** The left glass sidebar (report §1). */
+import {usePrefs} from '@/studio/history';
 export function Sidebar() {
+  const hideNew=usePrefs(s=>s.hideNew);
   const location = useLocation();
   const navigate = useNavigate();
   const drawerOpen = useUi((s) => s.drawerOpen);
@@ -268,7 +272,7 @@ export function Sidebar() {
           </PrefetchLink>
         </div>
         <div className="relative z-1 min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-1 [mask-image:linear-gradient(180deg,transparent_0%,#000_10px,#000_calc(100%-12px),transparent_100%)] [scrollbar-width:none]">
-          <NavList items={PRIMARY} onNavigate={close} />
+          <NavList items={hideNew?PRIMARY.filter(item=>item.to!=='/new'):PRIMARY} onNavigate={close} />
           {signedIn ? (
             <LibraryNav onNavigate={close} />
           ) : (

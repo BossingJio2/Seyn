@@ -25,7 +25,9 @@ function useRecentlyPlayed(): Track[] {
 }
 
 /** YouTube Music's home feed, as Apple's Home: shelf after shelf, more as you scroll. */
+import {usePrefs} from '@/studio/history';
 export default function HomePage() {
+  const order=usePrefs(s=>s.home);
   const { missing } = useYouTubeReady();
   const home = useHome();
   const recent = useRecentlyPlayed();
@@ -76,7 +78,14 @@ export default function HomePage() {
       <PageHeader title="Home" />
         <SeynDiscovery />
       {recent.length > 0 && <TrackShelf title={RECENT_TITLE} to="/library/recent" tracks={recent} source={RECENT_SOURCE} />}
-      <Shelves shelves={shelves} />
+      {shelves.length>1&&<details className="mx-(--body-gutter) my-3 text-secondary"><summary className="cursor-pointer">Arrange Home sections</summary>
+        {Array.from(new Set([...order,...shelves.map(s=>s.title)])).map((title,i,all)=>
+          <div className="cursor-move py-1" key={title} draggable onDragStart={e=>e.dataTransfer.setData('text/plain',title)}
+            onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();const moved=e.dataTransfer.getData('text/plain');
+              if(!all.includes(moved))return;const next=all.filter(t=>t!==moved);next.splice(i,0,moved);usePrefs.setState({home:next});}}>
+              ⠿ {title}</div>)}
+        <button onClick={()=>usePrefs.setState({home:[]})}>Reset order</button></details>}
+      <Shelves shelves={shelves.sort((a,b)=>(order.includes(a.title)?order.indexOf(a.title):Infinity)-(order.includes(b.title)?order.indexOf(b.title):Infinity))} />
       <div ref={sentinel} />
       {home.isFetchingNextPage && <ShelfSkeleton kind="square" />}
       {home.isFetchNextPageError && <LoadMoreError onRetry={() => void home.fetchNextPage()} />}

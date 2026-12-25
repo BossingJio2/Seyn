@@ -24,6 +24,7 @@ import {
  */
 contextBridge.exposeInMainWorld('bitchordDesktop', {
   platform: process.platform,
+  windowsOptions: (key?:string,on?:boolean)=>ipcRenderer.invoke('seyn:windows',key,on),
   settings: {
     get: () => ipcRenderer.invoke('bitchord-desktop:settings'),
     set: (change: unknown) => ipcRenderer.invoke('bitchord-desktop:set-settings', change),
