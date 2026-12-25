@@ -1,9 +1,9 @@
 import {useState,useRef,useEffect} from 'react';
 import {usePlayer} from '@/state/player';
-import {resolveLocalDownload,useDownloads} from '@/playback/downloadedStore';
+import {useDownloads} from '@/playback/downloadedStore';
 import {usePrefs} from './history';
-import {correction,type Reading} from './loudness';
-import Analyze from './measure.worker?worker';
+import {correction} from './loudness';
+import {measureFile} from './AnalyzeLibrary';
 
 export function Measure(){
   const id=usePlayer(s=>s.nowPlaying?.videoId);
@@ -21,30 +21,12 @@ export function Measure(){
     if(!id||!meta||busy)return;
     const control=new AbortController(),signal=control.signal;
     task.current=control;wait(true);say('Analyzing local audio…');
-    let worker:Worker|undefined;
     try{
-      const file=await resolveLocalDownload(id);
-      if(!file)throw Error();
-      const response=await fetch(file.url,{signal});
-      if(!response.ok||Number(response.headers.get('content-length'))>64000000)throw Error();
-      const bytes=await response.arrayBuffer();
-      if(bytes.byteLength>64000000)throw Error();
-      signal.throwIfAborted();
-      const audio=await new OfflineAudioContext(2,1,48000).decodeAudioData(bytes);
-      signal.throwIfAborted();
-      if(audio.numberOfChannels>2||audio.duration>600||audio.sampleRate!==48000)throw Error();
-      const channels=Array.from({length:audio.numberOfChannels},(_,i)=>audio.getChannelData(i).slice());
-      worker=new Analyze();
-      const result=await new Promise<Reading>((resolve,reject)=>{
-        signal.addEventListener('abort',()=>reject(),{once:true});
-        worker!.onerror=()=>reject();
-        worker!.onmessage=e=>e.data.reading?resolve(e.data.reading):reject();
-        worker!.postMessage(channels,channels.map(c=>c.buffer));
-      });
+      const result=await measureFile(id,signal);
       signal.throwIfAborted();
       set(s=>({readings:{...s.readings,[key]:result}}));say('');
     }catch{if(!signal.aborted)say('Unable to measure. Check the local file, duration and format.');}
-    finally{worker?.terminate();if(!signal.aborted)wait(false);}
+    finally{if(!signal.aborted)wait(false);}
   }
   return <div>
     <h2>Loudness and music discovery</h2>

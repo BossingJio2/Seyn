@@ -189,7 +189,7 @@ interface DesktopApi {
   studioDisplay?(mode:string,data?:string[]):Promise<boolean>;
   monitor?(on:boolean,callback:()=>void):()=>void;
   folders?(action?:string,target?:string):Promise<{roots:string[],destination:string,recursive?:boolean}>;
-  windowsOptions?(key?:string,on?:boolean):Promise<{software:boolean,small:boolean,login:boolean,keys:boolean,pin:boolean}>;
+  windowsOptions?(key?:string,on?:boolean|string[]):Promise<{bindings:string[],software:boolean,small:boolean,login:boolean,keys:boolean,pin:boolean}>;
   platform: string;
   settings: {
     get(): Promise<DesktopSettings>;

@@ -145,3 +145,25 @@ test('ID3v2.3 and 2.4 title, artist and gain tags',async()=>{
    }
  }finally{await rm(folder,{recursive:true,force:true});}
 });
+import {splitCue} from '../app/src/studio/cue.ts';
+test('CUE boundaries preserve PCM bytes and reject missing or overlapping markers',async()=>{
+  const header=Buffer.alloc(44);
+  header.write('RIFF');header.writeUInt32LE(36+88200,4);header.write('WAVEfmt ',8);
+  header.writeUInt32LE(16,16);header.writeUInt16LE(1,20);header.writeUInt16LE(1,22);
+  header.writeUInt32LE(44100,24);header.writeUInt32LE(88200,28);header.writeUInt16LE(2,32);
+  header.writeUInt16LE(16,34);header.write('data',36);header.writeUInt32LE(88200,40);
+  const file=new Blob([header,Buffer.alloc(1176,12),Buffer.alloc(87024,4)]);
+  const cue='TRACK 01 AUDIO\nINDEX 01 00:00:00\nTRACK 02 AUDIO\nINDEX 01 00:00:01';
+  const parts=await splitCue(file,cue);
+  assert.equal(parts[0].blob.size,1220);assert.equal(parts[1].blob.size,87068);
+  assert.equal(new Uint8Array(await parts[1].blob.arrayBuffer())[44],4);
+  await assert.rejects(splitCue(file,cue.slice(0,-1)+'0'));
+  await assert.rejects(splitCue(file,'TRACK 01 AUDIO'));
+  await assert.rejects(splitCue(file,'FILE x WAVE\nFILE y WAVE\n'+cue));
+});
+import {romanize,markTime} from '../app/src/studio/roman.ts';
+test('basic local script conversion and LRC timestamps',()=>{
+  assert.equal(romanize('[00:01.02]カメラ 한글 しゃ'),'[00:01.02]kamera hangeul sha');
+  assert.equal(markTime(59998),'[01:00.00]');
+  assert.equal(markTime(60010),'[01:00.01]');
+});

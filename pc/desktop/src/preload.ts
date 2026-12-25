@@ -33,7 +33,7 @@ contextBridge.exposeInMainWorld('bitchordDesktop', {
   },
   linkedName:(path:string)=>ipcRenderer.invoke('seyn:linked-name',path),
   folders:(action?:string,target?:string)=>ipcRenderer.invoke('seyn:folders',action,target),
-  windowsOptions: (key?:string,on?:boolean)=>ipcRenderer.invoke('seyn:windows',key,on),
+  windowsOptions: (key?:string,on?:boolean|string[])=>ipcRenderer.invoke('seyn:windows',key,on),
   settings: {
     get: () => ipcRenderer.invoke('bitchord-desktop:settings'),
     set: (change: unknown) => ipcRenderer.invoke('bitchord-desktop:set-settings', change),

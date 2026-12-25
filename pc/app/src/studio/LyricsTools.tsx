@@ -6,6 +6,7 @@ import {useLyrics,useLyricsUi} from '@/lyrics/useLyrics';
 import {parseSavedLyrics} from '@/lyrics/parse';
 import {forgetLyrics} from '@/lyrics/repository';
 import {queryClient} from '@/lib/queryClient';
+import {romanize,markTime} from './roman';
 import {guide,pitch,points} from './pitch';
 type Pip={requestWindow:(size:{width:number,height:number})=>Promise<Window>};
 function Microphone(){
@@ -130,11 +131,25 @@ export function LyricsTools(){
       const body=await f.text();if(usePlayer.getState().nowPlaying?.videoId===id)edit(body);
     }}/></label>
     <textarea aria-label="Timed lyrics" rows={9} placeholder="[00:12.50] Enter your own words" style={{width:'100%',marginTop:16,border:'1px solid #8886',padding:12}} value={draft} onChange={e=>edit(e.target.value)}/>
-    <div className="ss-row"><button onClick={commit}>{draft.trim()?'Save for this song':'Remove override'}</button>
+    <div className="ss-row">
+      <button onClick={()=>{
+        const area=document.querySelector<HTMLTextAreaElement>('textarea[aria-label="Timed lyrics"]');
+        const play=getPlayhead();
+        if(!area||!play)return say('Start playback first.');
+        const start=draft.lastIndexOf('\n',area.selectionStart-1)+1;
+        const end=draft.indexOf('\n',start);
+        const line=markTime(play.sec*1000)+draft.slice(start,end<0?undefined:end).replace(/^\[\d+:\d+(?:[.:]\d+)?\]/,'');
+        const next=start+line.length+1;
+        edit(draft.slice(0,start)+line+(end<0?'\n':draft.slice(end)));
+        requestAnimationFrame(()=>{area.focus();area.setSelectionRange(next,next);});
+      }}>Stamp cursor line and advance</button>
+      <button onClick={commit}>{draft.trim()?'Save for this song':'Remove override'}</button>
     {api&&<button onClick={async()=>{try{const w=await api.requestWindow({width:620,height:270});w.document.body.style.margin='0';show(w);w.onpagehide=()=>show(null);}catch{say('Floating display unavailable on this system.');}}}>Float lyrics</button>}</div></>}
     <label>Lyrics delay {offset} ms<input type="range" min={-5000} max={5000} step={100} value={offset} onChange={e=>useLyricsSettings.getState().setOffsetMs(e.target.valueAsNumber)}/></label>
     {id&&<details><summary>Second language for lyrics displays</summary>
-      <textarea aria-label="Second language LRC" rows={5} maxLength={250000} placeholder="Paste a translated or romanized LRC here" value={second} onChange={e=>changeSecond(e.target.value)}/>
+      <p>Generate a basic reading from your local LRC. Check pronunciation and edit any kanji manually.</p>
+      <button disabled={!draft.trim()} onClick={()=>{if(!second||confirm('Replace the current second language draft?'))changeSecond(romanize(draft));}}>Romanize Hangul and kana</button>
+      <textarea aria-label="Second language LRC"  rows={5} maxLength={250000} placeholder="Paste a translated or romanized LRC here" value={second} onChange={e=>changeSecond(e.target.value)}/>
       <button onClick={()=>{
         try{
           if(second.trim()&&!parseSavedLyrics('lrc',second)?.lines.length)throw Error();

@@ -366,12 +366,16 @@ async function serveDesktopSettings(): Promise<void> {
     return libraryFolders();
   });
   if (process.platform==='win32') {
-    const bindings = [['Ctrl+Alt+Space','togglePlay'],['Ctrl+Alt+Left','previous'],['Ctrl+Alt+Right','next']] as const;
+    const valid=(v:unknown):v is string[]=>Array.isArray(v)&&v.length===3&&new Set(v).size===3&&v.every(s=>typeof s==='string'&&/^(Ctrl\+Alt|Ctrl\+Shift|Alt\+Shift)\+(Space|Left|Right|Up|Down|[A-Z0-9])$/.test(s));
+    const saved=configGet().studioBindings;
+    let bindings=valid(saved)?saved:['Ctrl+Alt+Space','Ctrl+Alt+Left','Ctrl+Alt+Right'];
+    const actions=['togglePlay','previous','next'];
     const registered:string[]=[];
     const clearKeys=()=>{for(const key of registered.splice(0)) globalShortcut.unregister(key);};
     const enableKeys=()=>{
       clearKeys();
-      for(const [key,action] of bindings){
+      for(const [index,key] of bindings.entries()){
+        const action=actions[index];
         if(!globalShortcut.register(key,()=>mainWindow?.webContents.send('bitchord-playback:tray-action',action))){
           clearKeys();
           return false;
@@ -386,6 +390,13 @@ async function serveDesktopSettings(): Promise<void> {
     const login=(small:boolean)=>app.getLoginItemSettings({args:small?args:[]}).openAtLogin;
     ipcMain.handle('seyn:windows', (event,key:unknown,on:unknown)=>{
       if(!fromPage(event))throw Error('Unexpected window');
+      if(key==='bindings'){
+        if(!valid(on))throw Error('Choose distinct keyboard shortcuts.');
+        const old=bindings,active=registered.length>0;
+        bindings=on;
+        if(active&&!enableKeys()){bindings=old;enableKeys();throw Error('Shortcut conflict.');}
+        configSet({studioBindings:on});
+      }
       if(typeof on==='boolean'){
         if(key==='keys'){
           if(on&&!enableKeys())throw Error('A shortcut is already used by another app.');
@@ -400,7 +411,7 @@ async function serveDesktopSettings(): Promise<void> {
         if(key==='pin')mainWindow?.setAlwaysOnTop(on);
       }
       const small=login(true);
-      return {software:configGet().softwareRendering===true,small,login:small||login(false),keys:registered.length===bindings.length,pin:mainWindow?.isAlwaysOnTop()??false};
+      return {bindings,software:configGet().softwareRendering===true,small,login:small||login(false),keys:registered.length===bindings.length,pin:mainWindow?.isAlwaysOnTop()??false};
     });
   }
   const update = await setUpTray(() => mainWindow, createMainWindow);

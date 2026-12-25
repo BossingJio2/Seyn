@@ -1,3 +1,5 @@
+import {AnalyzeLibrary} from './AnalyzeLibrary';
+import {CueTools} from './CueTools';
 import {useEffect,useState} from 'react';
 import {PageHeader} from '@/components/PageHeader';
 import {usePlayer,armStudio} from '@/state/player';
@@ -136,7 +138,7 @@ export default function Studio(){
       {!exclusive&&<Meter/>}<fieldset disabled={exclusive}><Rack/></fieldset></>}
     {tab==='Personalize'&&<><Displays/><Personal/><Extras/></>}
     {tab==='Replay'&&<Replay/>}
-    {tab==='Library'&&<LibraryMix/>}
+    {tab==='Library'&&<><LibraryMix/><AnalyzeLibrary/><CueTools/></>}
     {tab==='Lyrics'&&<><Displays/><LyricsTools/></>}
     {tab==='Diagnostics'&&<Diagnostics/>}
   </div>;
