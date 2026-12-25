@@ -7,22 +7,43 @@ import {useLyricsSettings,adjustedLyricsPositionMs} from '@/lyrics/settings';
 import {parseSavedLyrics} from '@/lyrics/parse';
 import {usePrefs} from './history';
 
-const useDisplay=create(()=>({mode:'',error:''}));
+import {MonitorPlay,Mic2,Subtitles,LockOpen,X,Check,ArrowUpRight} from 'lucide-react';
+const modes=[
+  {key:'mini',title:'Mini player',detail:'Keep playback controls on top.',Icon:MonitorPlay},
+  {key:'lyrics',title:'Transparent lyrics',detail:'Float synced lines over other apps.',Icon:Subtitles},
+  {key:'stage',title:'Karaoke screen',detail:'Show lyrics full screen on a second display when connected.',Icon:Mic2},
+];
+const useDisplay=create(()=>({mode:'',error:'',busy:false}));
 export function Displays(){
-  const {mode,error}=useDisplay();
+  const {mode,error,busy}=useDisplay();
+  const active=modes.find(m=>m.key===mode);
   async function select(value:string){
+    if(useDisplay.getState().busy)return;
+    useDisplay.setState({busy:true,error:''});
     try{
       const ok=await desktop?.studioDisplay?.(value);
-      useDisplay.setState({mode:ok?(value==='unlock'?mode:value):'',error:''});
-    }catch{useDisplay.setState({mode:'',error:'Unable to open the display.'});}
+      useDisplay.setState({mode:ok?(value==='unlock'?mode:value):'',error:!ok&&value!=='close'?'Display closed. Select a display to reopen it.':''});
+    }catch{useDisplay.setState({mode:'',error:'Unable to open the display. Try again.'});}
+    finally{useDisplay.setState({busy:false});}
   }
   if(!desktop?.studioDisplay)return null;
-  return <section><h2>Desktop displays</h2>
-    <div className="ss-row">
-      {Object.entries({mini:'Mini player',lyrics:'Transparent lyrics',stage:'Karaoke screen',unlock:'Unlock overlay',close:'Close display'}).map(([key,label])=>
-        <button key={key} aria-pressed={mode===key} onClick={()=>void select(key)}>{label}</button>)}
+  return <section className="ss-panel">
+    <div className="ss-heading"><h2>Desktop displays</h2>
+      <span className="ss-status" role="status" data-live={!!active}>{busy?'Updating…':active?active.title+' open':'Off'}</span>
     </div>
-    <p>Drag a display by its text. Karaoke opens on another monitor when available. Press Esc to close it. Use Unlock overlay after enabling click-through.</p>
+    <div className="ss-choices">
+      {modes.map(({key,title,detail,Icon})=>
+        <button className="ss-choice" key={key} disabled={busy} aria-pressed={mode===key}
+          onClick={()=>{if(mode!==key)void select(key);}}>
+          <span className="ss-heading"><span className="ss-symbol"><Icon size={22}/></span>{mode===key?<Check size={17}/>:<ArrowUpRight size={16}/>}</span>
+          <strong>{title}</strong><span className="ss-detail">{detail}</span>
+        </button>)}
+    </div>
+    {active&&<div className="ss-actions">
+      <span className="ss-detail">{mode==='stage'?'Press Esc to exit full screen.':mode==='lyrics'?'Drag the lyrics to move them. Unlock to restore mouse controls.':'Drag the title to move the player.'}</span>
+      {mode==='lyrics'&&<button disabled={busy} onClick={()=>void select('unlock')}><LockOpen size={15}/>Unlock overlay</button>}
+      <button disabled={busy} onClick={()=>void select('close')}><X size={15}/>Close display</button>
+    </div>}
     {error&&<p role="alert">{error}</p>}
   </section>;
 }

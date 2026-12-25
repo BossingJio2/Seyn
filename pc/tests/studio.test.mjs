@@ -181,3 +181,33 @@ test('listening profile weights play time and excludes missing tempo',()=>{
   assert.equal(result.energy,7);assert.equal(result.coverage,50);assert.equal(result.bpm,130);
   assert.deepEqual(result.moods,[['Happy',90],['Calm',30]]);
 });
+import {zoomTarget} from '../desktop/src/zoom.ts';
+import {profileName,profiles,migrate} from '../app/src/studio/options.ts';
+test('Windows zoom handles both + gestures, numpad, minus, reset and limits',()=>{
+  const input={control:true,alt:false,meta:false,type:'keyDown'};
+  for(const [key,code] of [['=','Equal'],['+','Equal'],['+','NumpadAdd'],['+','BracketRight']]){
+    assert.equal(zoomTarget({...input,key,code},1),1.1);
+    assert.equal(zoomTarget({...input,key,code},3),3);
+  }
+  for(const code of ['Minus','NumpadSubtract']){
+    assert.equal(zoomTarget({...input,key:'-',code},1.1),1);
+    assert.equal(zoomTarget({...input,key:'-',code},.5),.5);
+  }
+  assert.equal(zoomTarget({...input,key:'0',code:'Digit0'},1.8),1);
+  assert.equal(zoomTarget({...input,key:'0',code:'Numpad0'},.7),1);
+  for(const patch of [{control:false},{alt:true},{meta:true},{isComposing:true},{type:'keyUp'}])
+    assert.equal(zoomTarget({...input,key:'+',code:'Equal',...patch},1),undefined);
+});
+test('legacy themes resolve to one mode and invalid night schedules are repaired',()=>{
+  const old={startNight:22,endNight:6,oled:true,midnight:true,atmosphere:true};
+  assert.equal(migrate(old).theme,'Midnight');
+  assert.equal(migrate({...old,midnight:false}).theme,'OLED black');
+  assert.equal(migrate({...old,theme:'Default'}).theme,'Default');
+  assert.equal(migrate({...old,theme:'Atmosphere',endNight:22}).endNight,6);
+});
+test('performance profile tracks manual changes and can be restored',()=>{
+  for(const [name,p] of Object.entries(profiles)){
+    assert.equal(profileName(p),name);
+    assert.equal(profileName({...p,game:!p.game}),'Custom');
+  }
+});

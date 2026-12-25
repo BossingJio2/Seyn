@@ -10,7 +10,7 @@
 .seyn-studio button:disabled{opacity:.45;cursor:default}
 .seyn-studio button:hover,.ss-file:hover{border-color:#9270f6}
 .seyn-studio button[aria-pressed=true]{background:#6744ca;color:white}
-.seyn-studio option{color:#15151b}
+.seyn-studio option{background:Canvas;color:CanvasText}
 .seyn-studio input[type=range]{display:block;width:100%;cursor:pointer;margin:7px 0}
 .ss-file{position:relative;overflow:hidden}
 .ss-file input{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}
@@ -21,3 +21,49 @@
 .ss-bands input[type=range]{writing-mode:vertical-lr;direction:rtl;height:150px;width:20px}
 .ss-disc{margin:16px auto;width:min(88%,240px);aspect-ratio:1;border:6px solid #393644;border-radius:50%;background:repeating-radial-gradient(#14121d 0 2px,#2a2735 3px 4px);display:grid;place-items:center;touch-action:none;cursor:ew-resize;user-select:none}
 .ss-disc div{display:grid;place-items:center;width:40%;aspect-ratio:1;background:linear-gradient(135deg,#cdbaff,#5742bd);border-radius:50%;color:white;font-size:28px;font-weight:700;border-top:4px solid white}
+
+/* Cards reflow with the available player width, including browser zoom. */
+.seyn-studio{--ss-mark:var(--keyColor,#9576ef);--ss-tint:color-mix(in srgb,var(--ss-mark) 13%,transparent);container-type:inline-size;min-width:0;overflow-wrap:anywhere}
+.seyn-studio .ss-tabs{gap:5px;border-bottom:1px solid var(--line);padding-bottom:12px}
+.seyn-studio .ss-tabs button{border-color:transparent;background:transparent}
+.seyn-studio .ss-tabs button[aria-pressed=true]{background:var(--ss-tint);color:inherit;border-color:color-mix(in srgb,var(--ss-mark) 40%,transparent)}
+.seyn-studio :is(button,input,select,summary,a):focus-visible,.ss-theme:focus-within{outline:2px solid var(--ss-mark);outline-offset:3px}
+.seyn-studio .ss-panel{padding:clamp(15px,3cqi,26px);margin-block:18px}
+.seyn-studio .ss-heading,.ss-setting,.ss-inline,.ss-actions,.ss-actions a,.ss-actions button{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.seyn-studio .ss-heading,.ss-setting{justify-content:space-between}
+.seyn-studio .ss-heading h2{margin:0}
+.ss-status{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;background:color-mix(in srgb,currentColor 7%,transparent);padding:5px 10px;border-radius:30px}
+.ss-status[data-live=true]:before{content:"";width:7px;height:7px;background:#2fbc8d;border-radius:50%}
+.ss-choices,.ss-controls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:16px 0}
+.ss-themes{grid-template-columns:repeat(4,minmax(0,1fr))}
+.seyn-studio button.ss-choice,.seyn-studio .ss-theme{position:relative;display:flex;flex-direction:column;align-items:stretch;gap:7px;min-width:0;padding:16px;text-align:left;border-radius:15px;border:1px solid var(--line);background:color-mix(in srgb,currentColor 3%,transparent);cursor:pointer;font-weight:400;transition:background-color .15s,border-color .15s}
+.seyn-studio button.ss-choice[aria-pressed=true],.seyn-studio .ss-theme:has(input:checked){border-color:var(--ss-mark);background:var(--ss-tint);color:inherit}
+.seyn-studio .ss-theme:hover,.seyn-studio button.ss-choice:hover{border-color:var(--ss-mark)}
+.ss-choice .ss-heading{margin-bottom:6px}
+.ss-symbol{display:grid;place-items:center;border-radius:12px;width:40px;height:40px;color:color-mix(in srgb,var(--ss-mark) 70%,currentColor);background:var(--ss-tint)}
+.ss-detail{font-size:13px;opacity:.75;line-height:1.45}
+.ss-actions{padding-top:14px;border-top:1px solid var(--line);gap:14px}
+.ss-actions .ss-detail{flex:1 1 190px}
+.ss-actions a{font-weight:600}
+.ss-actions a:hover{text-decoration:underline}
+.ss-theme input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+.ss-swatch{height:62px;border-radius:10px;display:flex;justify-content:end;align-items:start;padding:7px;border:1px solid var(--line);color:white;pointer-events:none}
+.ss-swatch svg{background:#12131dcc;border-radius:50%;padding:2px}
+.ss-swatch-0{background:linear-gradient(125deg,#f5f2ff 48%,#2e303c 49%)}
+.ss-swatch-1{background:#000}
+.ss-swatch-2{background:radial-gradient(ellipse at top left,#62ecc8,transparent 72%),linear-gradient(140deg,#533292,#b569c5)}
+.ss-swatch-3{background:radial-gradient(circle at 30% 40%,#ffedba 0 7px,transparent 8px),linear-gradient(#151630,#4b4475)}
+.ss-controls label{display:flex;flex-direction:column;gap:8px;min-width:0;font-weight:550}
+.ss-controls :is(input,select){min-width:0;max-width:100%}
+.ss-controls input[type=color]{width:45px;height:34px;cursor:pointer}
+.ss-setting,.ss-panel summary{border-top:1px solid var(--line);padding:14px 0;cursor:pointer}
+.ss-setting input[role=switch]{appearance:none;width:38px;height:22px;padding:3px;border-radius:20px;background:color-mix(in srgb,currentColor 24%,transparent);cursor:pointer;flex:none}
+.ss-setting input[role=switch]:before{content:'';display:block;width:16px;height:16px;background:white;box-shadow:0 1px 3px #0004;border-radius:50%}
+.ss-setting input[role=switch]:checked{background:var(--ss-mark)}
+.ss-setting input[role=switch]:checked:before{transform:translateX(16px)}
+.ss-setting:has(:disabled){opacity:.55}
+.seyn-studio :is(select,button,fieldset,textarea){min-width:0;max-width:100%}
+.seyn-studio button:disabled{cursor:not-allowed}
+@container (max-width:740px){.ss-themes,.ss-controls{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@container (max-width:570px){.ss-choices:not(.ss-themes),.ss-controls{grid-template-columns:1fr}.seyn-studio button.ss-choice{gap:4px;padding:12px}.ss-choice .ss-heading{margin-bottom:0}}
+@container (max-width:380px){.ss-themes{grid-template-columns:1fr}.seyn-studio .ss-panel{padding:12px}}

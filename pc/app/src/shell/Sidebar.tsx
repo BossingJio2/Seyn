@@ -69,7 +69,7 @@ const LIBRARY: NavItem[] = [
   { to: '/downloads', label: 'Downloads', Icon: DownloadsNavIcon },
 ];
 
-const DOWNLOADS_ONLY: NavItem[] = [studioItem, { to: '/downloads', label: 'Downloads', Icon: DownloadsNavIcon }];
+const DOWNLOADS_ONLY: NavItem[] = [{ to: '/downloads', label: 'Downloads', Icon: DownloadsNavIcon }];
 
 // A sidebar row; NavLink sets aria-current on the page's own row.
 const item =

@@ -60,17 +60,17 @@ export function startPreferences(){
   function apply(){
     level();
     const p=usePrefs.getState(),hour=new Date().getHours();
-    const quiet=p.midnight&&inSchedule(hour,p.startNight,p.endNight);
+    const quiet=p.theme==='Midnight'&&inSchedule(hour,p.startNight,p.endNight);
     if(quiet&&!night){
       night=useTone.getState();
       scheduledTone(night);useTone.setState(quietSettings(night));
     }else if(!quiet&&night){scheduledTone();useTone.setState(night);night=undefined;}
-    root.dataset.seyn=[p.oled?'oled':'',p.game?'game':'',p.compact?'compact':'',p.focus?'focus':'',p.atmosphere&&!p.game&&!quiet?'ambient':'',quiet?'night':''].join(' ');
+    root.dataset.seyn=[p.theme==='OLED black'?'oled':'',p.game?'game':'',p.compact?'compact':'',p.focus?'focus':'',p.theme==='Atmosphere'?'ambient':'',quiet?'night':''].join(' ');
     if(p.accent)root.style.setProperty('--keyColor',p.accent);else root.style.removeProperty('--keyColor');
     root.style.setProperty('--seyn-font',p.font||'inherit');
     root.style.setProperty('--seyn-blur',p.blur+'px');
     localStorage.setItem('seyn.buffer',String(p.buffer));
-    if(p.reactive&&p.atmosphere&&!p.game&&!useMeter.getState().node)armStudio();
+    if(p.reactive&&p.theme==='Atmosphere'&&!p.game&&!useMeter.getState().node)armStudio();
     localStorage.setItem('seyn.filename',p.template==='Custom'?'custom:'+p.customName:p.template);
   }
   let motion:ReturnType<typeof setInterval>|undefined;
@@ -78,7 +78,7 @@ export function startPreferences(){
     clearInterval(motion);
     const p=usePrefs.getState();
     root.style.removeProperty('--seyn-pulse');
-    if(!p.reactive||!p.atmosphere||p.game||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+    if(!p.reactive||p.theme!=='Atmosphere'||p.game||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
     const bins=new Uint8Array(64);
     motion=setInterval(()=>{
       const node=useMeter.getState().node,s=usePlayer.getState();
@@ -91,7 +91,7 @@ export function startPreferences(){
     },100);
   }
   animate();
-  const stopMotion=usePrefs.subscribe((p,b)=>{if(b.game!==p.game||b.reactive!==p.reactive||b.atmosphere!==p.atmosphere)animate();});
+  const stopMotion=usePrefs.subscribe((p,b)=>{if(b.game!==p.game||b.reactive!==p.reactive||b.theme!==p.theme)animate();});
   apply();void changed();
   const stop=usePrefs.subscribe(apply);
   const timer=setInterval(apply,60000);

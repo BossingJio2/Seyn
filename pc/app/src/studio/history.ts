@@ -5,12 +5,17 @@ import type {Track} from '@/data/music/types';
 import type {Candidate} from '@/playback/queue/builder';
 type Entry={id:string,title:string,artist:string,day:string,seconds:number,quality?:string,plays?:number,skips?:number};
 import type {Reading} from './loudness';
-const defaults={fft:4096,startNight:22,endNight:6,buffer:512,reactive:false,profile:'Balanced',hidden:[] as string[],cooldown:0,target:-16,readings:{} as Record<string,Reading>,gainMode:"Off",oled:false,accent:'',font:'',compact:false,blur:14,atmosphere:false,focus:false,game:false,midnight:false,watch:false,autoDevice:false,pauseDisconnect:false,hideNew:false,home:[] as string[],customName:'{artist} - {title}',template:'Artist - Title',noBlur:false,record:false,gap:0,discovery:0,skin:'Cover',fps:30,privateMode:false};
+import {migrate,type Theme} from './options';
+const defaults={fft:4096,startNight:22,endNight:6,buffer:512,reactive:false,theme:undefined as Theme|undefined,hidden:[] as string[],cooldown:0,target:-16,readings:{} as Record<string,Reading>,gainMode:"Off",accent:'',font:'',compact:false,blur:14,focus:false,game:false,watch:false,autoDevice:false,pauseDisconnect:false,hideNew:false,home:[] as string[],customName:'{artist} - {title}',template:'Artist - Title',noBlur:false,record:false,gap:0,discovery:0,skin:'Cover',fps:30,privateMode:false};
 function read<T>(key:string,fallback:T):T {
   try {return JSON.parse(localStorage.getItem('seyn.'+key) || 'null')??fallback;}
   catch {return fallback;}
 }
-export const usePrefs=create(()=>({...defaults,...read('prefs',defaults)}));
+export const usePrefs=create(()=>{
+  const saved={...defaults,...read('prefs',defaults)};
+  const {midnight,oled,atmosphere,profile,...clean}=saved as typeof saved & {midnight?:boolean,oled?:boolean,atmosphere?:boolean,profile?:string};
+  return {...clean,...migrate({...clean,midnight,oled,atmosphere})};
+});
 usePrefs.subscribe(p=>save('prefs',p));
 export const useReplay=create<{rows:Entry[]}>(()=>({rows:read<Entry[]>('replay',[])}));
 useReplay.subscribe(s=>save('replay',s.rows));

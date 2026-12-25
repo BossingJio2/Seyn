@@ -117,8 +117,7 @@ function Personal(){
     <Range name="Avoid recent repeats" value={prefs.cooldown} change={cooldown=>set({cooldown})} min={0} max={100} unit=" tracks"/>
     <Range name="Favor unheard tracks"  min={0} max={100} unit="%" value={prefs.discovery} change={discovery=>set({discovery})}/></div>
     <p>Applies to new suggestions when alternatives exist. Discovery uses your local Replay history.</p>
-    <h2>Analyzer refresh rate</h2><div className="ss-row">{[10,20,30,60].map(f=>
-      <button key={f} aria-pressed={prefs.fps===f} onClick={()=>set({fps:f})}>{f} fps</button>)}</div>
+
   </section>;
 }
 export default function Studio(){
@@ -128,7 +127,7 @@ export default function Studio(){
   const status=usePlayer(s=>s.status),error=useMeter(s=>s.error);
   useEffect(()=>{if((tab==='Audio Studio'||tab==='Diagnostics')&&status==='playing'&&!exclusive&&!requested)armStudio();},[tab,status,exclusive,requested]);
   return <div className="seyn-studio"><PageHeader title="Seyn Studio"/>
-    <nav className="ss-row">{['Audio Studio','Diagnostics','Library','Lyrics','Personalize','Replay'].map(s=>
+    <nav aria-label="Studio sections" className="ss-row ss-tabs">{['Audio Studio','Diagnostics','Library','Lyrics','Personalize','Replay'].map(s=>
       <button key={s} aria-pressed={tab===s} onClick={()=>open(s)}>{s}</button>)}</nav>
     {error&&<p role="alert">{error}</p>}
     {tab==='Audio Studio'&&<>
@@ -136,7 +135,7 @@ export default function Studio(){
       <div className="ss-row"><button disabled={exclusive} aria-pressed={enabled} onClick={()=>useTone.setState({enabled:!enabled})}>{enabled?'DSP on · Bypass':'Enable DSP'}</button>
       <span>{exclusive?'Exclusive output bypasses DSP':status!=='playing'?'Play a song to see levels':enabled?'Processing shared output':'Dry signal'}</span></div>
       {!exclusive&&<Meter/>}<fieldset disabled={exclusive}><Rack/></fieldset></>}
-    {tab==='Personalize'&&<><Displays/><Personal/><Extras/></>}
+    {tab==='Personalize'&&<><Displays/><Extras/><Personal/></>}
     {tab==='Replay'&&<Replay/>}
     {tab==='Library'&&<><LibraryMix/><AnalyzeLibrary/><CueTools/></>}
     {tab==='Lyrics'&&<><Displays/><LyricsTools/></>}

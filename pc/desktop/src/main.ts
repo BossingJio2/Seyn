@@ -34,6 +34,7 @@ import {
   stopExclusivePlayback,
 } from './exclusiveAudio';
 import { serveConnect } from './connect/ipc';
+import {zoomTarget} from './zoom';
 import {display,watchLibrary} from './studioDisplay';
 import { serveUpdates } from './updates';
 
@@ -285,6 +286,15 @@ function createMainWindow(): void {
     },
   });
 
+  if(process.platform==='win32'){
+    const content=mainWindow.webContents;
+    content.on('before-input-event',(event,input)=>{
+      const target=zoomTarget(input,content.getZoomFactor());
+      if(target===undefined)return;
+      event.preventDefault();
+      content.setZoomFactor(target);
+    });
+  }
   mainWindow.once('ready-to-show', () => {
     mainWindow?.show();
     if (startSmall) { mainWindow?.minimize(); startSmall=false; }

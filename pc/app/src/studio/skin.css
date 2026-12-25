@@ -25,3 +25,6 @@ html[data-seyn~=ambient] #scrollable-page{background:radial-gradient(ellipse at 
 [data-playing=no] .seyn-reels i{animation-play-state:paused}
 html[data-seyn~=game] .seyn-reels i,html[data-seyn~=game] [data-seyn-skin]{animation:none}
 @media(prefers-reduced-motion:reduce){.seyn-reels i{animation:none}}
+html[data-seyn~=game] #scrollable-page{animation:none!important}
+html[data-seyn~=oled] #scrollable-page .seyn-studio section{background:#000;color:#f6f6f8}
+html[data-seyn~=oled] #scrollable-page .seyn-studio{color-scheme:dark}

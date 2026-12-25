@@ -9,31 +9,74 @@ import {profile,forgotten} from './discovery';
 import {distribute} from './model';
 import {save} from './audio';
 import type {Track} from '@/data/music/types';
+import {themes,profiles,profileName} from './options';
+import {Check,ChevronRight} from 'lucide-react';
 export function Extras(){
   const p=usePrefs(),set=usePrefs.setState;
   const [info,report]=useState('');
-  return <section><h2>Appearance and performance</h2>
-    <div className="ss-grid">
-    {([['oled','OLED black'],['compact','Compact layout'],['hideNew','Hide New in sidebar'],['atmosphere','Atmosphere · animated background'],['game','Game mode · reduce motion and analysis'],['reactive','React to bass in Atmosphere'],['midnight','Midnight · scheduled compression'],['autoDevice','Recall saved device profiles'],['pauseDisconnect','Pause when default output changes'],['watch','Monitor music folders for changes']] as const).map(([key,name])=>
-      <label key={key}><input type="checkbox" checked={p[key]} onChange={e=>set({[key]:e.target.checked})}/> {name}</label>)}
-    {(['startNight','endNight'] as const).map(key=><label key={key}>{key==='startNight'?'Midnight starts':'Midnight ends'} <select value={p[key]} onChange={e=>set({[key]:Number(e.target.value)})}>{Array.from({length:24},(_,hour)=><option key={hour} value={hour}>{String(hour).padStart(2,'0')}:00</option>)}</select></label>)}
-    <label>Performance profile <select value={p.profile} onChange={e=>{
-      const profile=e.target.value;
-      set({profile,game:profile==='Economy',fps:profile==='Economy'?10:profile==='Balanced'?30:60,buffer:profile==='Economy'?1024:profile==='Balanced'?512:256,fft:profile==='Economy'?2048:profile==='Balanced'?4096:8192});
-    }}>{['Economy','Balanced','Performance'].map(name=><option key={name}>{name}</option>)}</select></label>
-    <label>Shared audio buffer hint <select value={p.buffer} onChange={e=>set({buffer:Number(e.target.value)})}>{[256,512,1024,2048].map(n=><option key={n} value={n}>{n} frames at 48 kHz</option>)}</select></label>
-    {['/home','/search'].map(item=><label key={item}><input type="checkbox" checked={!p.hidden.includes(item)} onChange={e=>set({hidden:e.target.checked?p.hidden.filter(r=>r!==item):[...p.hidden,item]})}/> Show {item.slice(1)} in sidebar</label>)}
-    <label>Accent <input type="color" value={p.accent||'#916bff'} onChange={e=>set({accent:e.target.value})}/></label>
-    <label>Font <select value={p.font} onChange={e=>set({font:e.target.value})}>{['','Segoe UI','Arial','Georgia','Consolas'].map(s=><option key={s} value={s}>{s||'Default'}</option>)}</select></label>
-    <label>Glass blur · {p.blur}px<input type="range" min={0} max={40} value={p.blur} onChange={e=>set({blur:e.target.valueAsNumber})}/></label>
-    <label>Download names <select value={p.template} onChange={e=>set({template:e.target.value})}>{['Artist - Title','Title','Album - Title','Custom'].map(s=><option key={s}>{s}</option>)}</select></label>
-    </div>
-    {p.template==='Custom'&&<label>Filename pattern <input maxLength={120} value={p.customName} onChange={e=>set({customName:e.target.value})}/> Use {'{artist}, {title}, {album}, {track}'}.</label>}
-    <p>Profiles set the visualizer rate, FFT size, game mode and shared audio buffer hint. Restart for buffer changes. The actual latency depends on Windows and the device.</p>
-    <button onClick={()=>void remember().then(report).catch(()=>report('Output unavailable.'))}>Save EQ and volume for current Windows output</button>
-    <p role="status">{info}</p>
-    <div className="ss-row"><Link to="/settings/desktop">Windows settings →</Link><Link to="/settings/connect">Connect to phone →</Link></div>
-    </section>;
+  const summary=['Use the app colors.','Deep black background.','Animated color gradients.','Dim the player and soften loud sounds on a schedule.'];
+  const active=profileName(p);
+  function toggle(key:'game'|'reactive'|'compact'|'watch'|'autoDevice'|'pauseDisconnect',text:string,disabled=false){
+    return <label className="ss-setting">{text}<input type="checkbox" role="switch" disabled={disabled} checked={!disabled&&p[key]} onChange={e=>set({[key]:e.target.checked})}/></label>;
+  }
+  return <>
+    <section className="ss-panel">
+      <h2>Appearance</h2>
+      <div className="ss-choices ss-themes" role="radiogroup" aria-label="Theme">
+        {themes.map((name,i)=><label className="ss-theme" key={name}>
+          <input type="radio" name="studio-theme" checked={p.theme===name} onChange={()=>set({theme:name})}/>
+          <span className={'ss-swatch ss-swatch-'+i}>{p.theme===name&&<Check size={18}/>}</span>
+          <strong>{name}</strong><span className="ss-detail">{summary[i]}</span>
+        </label>)}
+      </div>
+      {p.theme==='Midnight'&&<>
+        <div className="ss-controls">{(['startNight','endNight'] as const).map(key=><label key={key}>{key==='startNight'?'Start time':'End time'}<select value={p[key]} onChange={e=>set({[key]:Number(e.target.value)})}>
+          {Array.from({length:24},(_,hour)=><option key={hour} value={hour} disabled={hour===(key==='startNight'?p.endNight:p.startNight)}>{String(hour).padStart(2,'0')}:00</option>)}
+        </select></label>)}</div>
+        <p>Outside these hours Seyn uses the default theme. Exclusive playback bypasses compression.</p>
+      </>}
+      {p.theme==='Atmosphere'&&toggle('reactive',p.game?'Bass response paused in game mode':'React to bass',p.game)}
+      <div className="ss-controls">
+        <label>Accent color <span className="ss-inline"><input type="color" value={p.accent||'#916bff'} onChange={e=>set({accent:e.target.value})}/><button disabled={!p.accent} onClick={()=>set({accent:''})}>Reset</button></span></label>
+        <label>Font<select value={p.font} onChange={e=>set({font:e.target.value})}>{['','Segoe UI','Arial','Georgia','Consolas'].map(s=><option key={s} value={s}>{s||'Default'}</option>)}</select></label>
+        <label>Glass blur · {p.blur} px<input type="range" min={0} max={40} value={p.blur} onChange={e=>set({blur:e.target.valueAsNumber})}/></label>
+      </div>
+      {toggle('compact','Compact layout')}
+      <details><summary>Sidebar shortcuts</summary>
+        {['/home','/search','/new'].map(item=><label key={item} className="ss-setting">Show {item.slice(1)}
+          <input type="checkbox" role="switch" checked={item==='/new'?!p.hideNew:!p.hidden.includes(item)} onChange={e=>item==='/new'?set({hideNew:!e.target.checked}):set({hidden:e.target.checked?p.hidden.filter(r=>r!==item):[...p.hidden,item]})}/>
+        </label>)}
+      </details>
+    </section>
+    <section className="ss-panel">
+      <div className="ss-heading"><h2>Performance</h2><span className="ss-status">{active}</span></div>
+      <div className="ss-choices">
+        {Object.entries(profiles).map(([name,values])=><button key={name} className="ss-choice" aria-pressed={active===name} onClick={()=>set(values)}>
+          <strong>{name}</strong><span className="ss-detail">{values.fps} fps · {values.fft} FFT<br/>{values.buffer} frames</span>
+        </button>)}
+      </div>
+      {toggle('game','Game mode')}
+      <p>{p.game?'Motion and live loudness are paused. Analyzer refresh is limited to 10 fps.':'Changing individual settings updates the profile automatically.'}</p>
+      <div className="ss-controls">
+        <label>Analyzer refresh<select disabled={p.game} value={p.game?10:p.fps} onChange={e=>set({fps:Number(e.target.value)})}>{[10,20,30,60].map(n=><option key={n} value={n}>{n} fps</option>)}</select></label>
+        <label>FFT size<select value={p.fft} onChange={e=>set({fft:Number(e.target.value)})}>{[1024,2048,4096,8192,16384].map(n=><option key={n}>{n}</option>)}</select></label>
+        <label>Shared audio buffer<select value={p.buffer} onChange={e=>set({buffer:Number(e.target.value)})}>{[256,512,1024,2048].map(n=><option key={n} value={n}>{n} frames</option>)}</select></label>
+      </div>
+      <p>Restart to apply the buffer preference. Actual latency depends on Windows and the output device.</p>
+    </section>
+    <section className="ss-panel"><h2>Audio devices</h2>
+      {toggle('autoDevice','Recall saved EQ and volume')}
+      {toggle('pauseDisconnect','Pause when the default output changes')}
+      <button onClick={()=>void remember().then(report).catch(()=>report('Output unavailable.'))}>Save settings for this output</button>
+      <p role="status">{info}</p>
+      <div className="ss-actions"><Link to="/settings/desktop">Windows settings <ChevronRight size={15}/></Link><Link to="/settings/connect">Connect to phone <ChevronRight size={15}/></Link></div>
+    </section>
+    <section className="ss-panel"><h2>Files and folders</h2>
+      {toggle('watch','Monitor music folders for changes')}
+      <div className="ss-controls"><label>Download names<select value={p.template} onChange={e=>set({template:e.target.value})}>{['Artist - Title','Title','Album - Title','Custom'].map(s=><option key={s}>{s}</option>)}</select></label>
+      {p.template==='Custom'&&<label>Filename pattern <input maxLength={120} value={p.customName} onChange={e=>set({customName:e.target.value})}/> Use {'{artist}, {title}, {album}, {track}'}.</label>}</div>
+    </section>
+  </>;
 }
 type Rows=ReturnType<typeof useReplay.getState>['rows'];
 export function Recap({rows}:{rows:Rows}){

@@ -2308,7 +2308,7 @@ function bindElement(deck: Deck, n: number) {
     usePlayer.setState({ status });
     if (status === 'playing') {
       syncAutomix();
-      if(useTone.getState().enabled||(usePrefs.getState().reactive&&usePrefs.getState().atmosphere&&!usePrefs.getState().game)) armStudio();
+      if(useTone.getState().enabled||(usePrefs.getState().reactive&&usePrefs.getState().theme==='Atmosphere'&&!usePrefs.getState().game)) armStudio();
     }
   };
   element.addEventListener('playing', () => {
