@@ -910,11 +910,13 @@ export function FullScreenPlayer() {
               <div
                 data-seyn-skin={video ? undefined : skin}
                 data-title={nowPlaying.title}
+                data-playing={playing?'yes':'no'}
                 style={{animationPlayState:playing?'running':'paused'}}
                 className={`relative w-(--art) rounded-[10px] shadow-[0_8px_32px_#00000040] transition-[scale] duration-450 ease-[cubic-bezier(0.34,1.3,0.64,1)] motion-reduce:transition-none${
                   video ? ' aspect-video overflow-hidden bg-black' : ' aspect-square'
                 }${playing ? '' : ' scale-92'}`}
               >
+                {!video&&skin==='Cassette'&&<div className="seyn-reels" aria-hidden="true"><i/><i/></div>}
                 {nowPlaying.artworkUrl && (
                   <>
                     {blurReady && !isClosing && !video && (

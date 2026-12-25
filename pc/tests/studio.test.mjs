@@ -167,3 +167,17 @@ test('basic local script conversion and LRC timestamps',()=>{
   assert.equal(markTime(59998),'[01:00.00]');
   assert.equal(markTime(60010),'[01:00.01]');
 });
+test('tempo handles fractional hop intervals without counting a slower multiple',()=>{
+  for(const bpm of [60,75,85,90,100,110,120,128,140,150,160,170,180]){
+    const data=new Float32Array(480000);
+    for(let n=0;n<data.length;n+=48000*60/bpm)data.fill(.5,n,n+960);
+    assert.ok(Math.abs(features(data,-16).bpm-bpm)<=2,'tempo '+bpm);
+  }
+});
+import {profile} from '../app/src/studio/discovery.ts';
+test('listening profile weights play time and excludes missing tempo',()=>{
+  const result=profile([{id:'a',seconds:90},{id:'b',seconds:30},{id:'c',seconds:120}],
+    id=>id==='a'?{energy:8,mood:'Happy',bpm:130}:id==='b'?{energy:4,mood:'Calm'}:undefined);
+  assert.equal(result.energy,7);assert.equal(result.coverage,50);assert.equal(result.bpm,130);
+  assert.deepEqual(result.moods,[['Happy',90],['Calm',30]]);
+});

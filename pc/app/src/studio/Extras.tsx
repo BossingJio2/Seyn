@@ -5,7 +5,7 @@ import {persistDownloadedMeta,useDownloads} from '@/playback/downloadedStore';
 import {usePrefs,useReplay} from './history';
 import {desktop} from '@/desktop';
 import {remember} from './preferences';
-import {forgotten} from './discovery';
+import {profile,forgotten} from './discovery';
 import {distribute} from './model';
 import {save} from './audio';
 import type {Track} from '@/data/music/types';
@@ -37,6 +37,11 @@ export function Extras(){
 }
 type Rows=ReturnType<typeof useReplay.getState>['rows'];
 export function Recap({rows}:{rows:Rows}){
+  const meta=useDownloads(s=>s.meta),readings=usePrefs(s=>s.readings),manual=tags();
+  const dna=profile(rows,id=>{
+    const m=meta[id],r=m?readings[[id,m.sizeBytes,m.downloadedAt].join(':')]:undefined;
+    return manual[id]?{...r,...manual[id]}:r;
+  });
   const days=new Map<string,number>(),formats=new Map<string,number>();
   for(const e of rows){days.set(e.day,(days.get(e.day)??0)+e.seconds);const f=e.quality||'Unreported';formats.set(f,(formats.get(f)??0)+e.seconds);}
   const ordered=[...days.keys()].sort();
@@ -64,6 +69,9 @@ export function Recap({rows}:{rows:Rows}){
   }
   return <><p>{days.size} listening days · Best streak {best} days · {rows.reduce((n,r)=>n+(r.plays??0),0)} starts</p>
     <p>Current streak {current} days · {[...songs.values()].filter(v=>v===1).length} tracks started once in this period</p>
+    <h2>Listening DNA</h2>
+    {dna.energy?<><p>Based on {dna.coverage}% of listening time with energy data. Average energy {dna.energy.toFixed(1)}/10 {dna.bpm?' · Estimated tempo '+dna.bpm+' BPM':''}</p>
+      {dna.moods.map(([mood,seconds])=><div key={mood} className="ss-score"><span>{mood}</span><strong>{Math.round(seconds/60)} min</strong></div>)}</>:<p>Analyze local tracks or add mood tags in Library to see your listening profile.</p>}
     <details><summary>Most skipped within 30 seconds</summary>
       {skips.size?[...skips].sort((a,b)=>b[1]-a[1]).slice(0,10).map(([name,n])=><p key={name}>{name} · {n}</p>):<p>No early skips recorded.</p>}</details>
     <div style={{display:'flex',gap:3,flexWrap:'wrap'}}>{ordered.map(d=><span key={d} title={d+' · '+Math.round(days.get(d)!/60)+' min'} style={{background:'#9877ff',borderRadius:3,width:14,height:14,opacity:Math.min(1,.2+days.get(d)!/3600)}}/>)}</div>

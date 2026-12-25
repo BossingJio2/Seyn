@@ -19,3 +19,9 @@ html[data-seyn] .glass-pill{backdrop-filter:blur(var(--seyn-blur))}
 html[data-seyn~=ambient] #scrollable-page{background:radial-gradient(ellipse at 20% 0%,color-mix(in srgb,var(--keyColor) var(--seyn-pulse,20%),transparent),transparent 65%),linear-gradient(120deg,#734baf22,#2c999522);background-size:170% 150%;animation:seyn-drift 14s ease-in-out infinite alternate}
 @keyframes seyn-drift{to{background-position:100% 80%}}
 @media(prefers-reduced-motion:reduce){html[data-seyn~=ambient] #scrollable-page{animation:none}}
+.seyn-reels{pointer-events:none;position:absolute;inset:32% 7%;z-index:2;display:flex;justify-content:space-between;align-items:center;padding:0 14%}
+.seyn-reels i{position:relative;width:27%;aspect-ratio:1;border-radius:50%;background:repeating-conic-gradient(#eee 0 12deg,#262633 12deg 60deg);border:3px solid #eee;box-shadow:0 0 0 3px #0008;animation:seyn-spin 3s linear infinite}
+.seyn-reels i:after{content:'';position:absolute;inset:28%;border-radius:50%;background:#15151a}
+[data-playing=no] .seyn-reels i{animation-play-state:paused}
+html[data-seyn~=game] .seyn-reels i,html[data-seyn~=game] [data-seyn-skin]{animation:none}
+@media(prefers-reduced-motion:reduce){.seyn-reels i{animation:none}}
