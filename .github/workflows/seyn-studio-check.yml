@@ -47,6 +47,9 @@ jobs:
         run: pnpm --filter @bitchord/desktop build:app
       - name: Verify WASAPI engine
         run: test -f desktop/out/wasapi_exclusive.node
+      - name: Exercise Studio navigation, zoom, appearance and floating windows
+        working-directory: pc/desktop
+        run: pnpm exec electron ../tests/studio-window.cjs
       - name: Package independent Windows installer
         working-directory: pc/desktop
         env:
