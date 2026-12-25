@@ -94,6 +94,7 @@ function Personal(){
   const prefs=usePrefs(),set=usePrefs.setState;
   return <section><h2>Full-screen artwork</h2><div className="ss-row">
     {['Cover','Vinyl','CD','Poster'].map(s=><button key={s} aria-pressed={prefs.skin===s} onClick={()=>set({skin:s})}>{s}</button>)}</div>
+    <label><input type="checkbox" checked={prefs.noBlur} onChange={e=>set({noBlur:e.target.checked})}/> Keep inactive lyric lines sharp</label>
     <h2>Radio and AutoPlay</h2>
     <div className="ss-grid"><Range name="Artist cooldown" value={prefs.gap} change={gap=>set({gap})} min={0} max={10} unit=" tracks"/>
     <Range name="Favor unheard tracks" min={0} max={100} unit="%" value={prefs.discovery} change={discovery=>set({discovery})}/></div>

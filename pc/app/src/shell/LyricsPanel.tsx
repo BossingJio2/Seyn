@@ -1,5 +1,6 @@
 // Registers <am-lyrics>.
 import '@uimaxbai/am-lyrics/am-lyrics.js';
+import {usePrefs} from '@/studio/history';
 import { Check, ChevronDown, Languages, Minus, Settings2, Speech } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { PillLoader } from '@/components/PillLoader';
@@ -695,6 +696,7 @@ export function LyricsPanel({
   /** Forces dark-glass styling inside the full-screen video overlay regardless of app light mode. */
   darkSurface?: boolean;
 }) {
+  const clearLines=usePrefs(s=>s.noBlur);
   const lyrics = useLyrics();
   const hasTrack = usePlayer((s) => s.nowPlaying !== null);
   const videoId = usePlayer((s) => s.nowPlaying?.videoId ?? '');
@@ -800,7 +802,7 @@ export function LyricsPanel({
             full={full}
             trackId={displayVideoId}
             paused={paused || holdingPrevious}
-            noBlur={noBlur}
+            noBlur={noBlur||clearLines}
             hasCanvas={Boolean(canvas)}
             darkSurface={darkSurface}
           />

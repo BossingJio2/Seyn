@@ -45,6 +45,7 @@ import {
   type DownloadedTrackMeta,
 } from '@/playback/download';
 import { LosslessWave } from '@/shell/QualityBadge';
+import {duplicates,playlist} from '@/studio/library';
 import { usePlayer } from '@/state/player';
 import { toast } from '@/state/toast';
 import { detailFooter, seeAllGrid } from './pageStyles';
@@ -465,6 +466,8 @@ export default function DownloadsPage() {
   const [selecting, setSelecting] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
   const [confirmClearAll, setConfirmClearAll] = useState(false);
+  const [filter,choose]=useState('All files');
+  const [info,report]=useState('');
   const [syncing, setSyncing] = useState(false);
   const [sortAnchor, setSortAnchor] = useState<HTMLElement | null>(null);
   const [moreAnchor, setMoreAnchor] = useState<HTMLElement | null>(null);
@@ -516,8 +519,12 @@ export default function DownloadsPage() {
             e.ext.toLowerCase().includes(normalizedQuery)
           );
         });
-    return sortDownloadedEntries(matching, sort);
-  }, [allEntries, normalizedQuery, sort]);
+    const rows=filter==='Possible duplicates'?duplicates(matching):
+      filter==='Missing art'?matching.filter(e=>!e.track.thumbnail):
+      filter==='Under 1 minute'?matching.filter(e=>(e.track.durationSec??0)>0&&e.track.durationSec!<60):
+      filter==='No lyrics'?matching.filter(e=>!e.lyricsExt):matching;
+    return sortDownloadedEntries(rows, sort);
+  }, [allEntries, normalizedQuery, sort,filter]);
 
   const filteredTracks = useMemo(() => filteredEntries.map((e) => e.track), [filteredEntries]);
   const albumGroups = useMemo(() => groupDownloadedAlbums(filteredEntries), [filteredEntries]);
@@ -801,6 +808,29 @@ export default function DownloadsPage() {
         )}
       </div>
 
+      {allEntries.length>0&&<div className="mx-(--body-gutter) my-3 flex flex-wrap items-center gap-4 text-secondary type-callout">
+        <select aria-label="Library filter" value={filter} onChange={e=>choose(e.target.value)}>
+          {['All files','Possible duplicates','Missing art','Under 1 minute','No lyrics'].map(n=><option className="text-black" key={n}>{n}</option>)}
+        </select>
+        <button disabled={!filteredEntries.length} onClick={()=>{
+          const data=['#EXTM3U',...filteredEntries.map(e=>e.path.replace(/[\r\n]/g,''))].join('\r\n');
+          const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'audio/x-mpegurl'}));
+          a.download='Seyn-library.m3u8';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000);
+        }}>Export filtered M3U8</button>
+        <label className="relative cursor-pointer overflow-hidden">Queue local M3U
+          <input type="file" className="absolute inset-0 opacity-0" accept=".m3u,.m3u8" onChange={async e=>{
+            const f=e.target.files?.[0];e.target.value='';
+            if(!f)return;
+            try{
+              if(f.size>2000000)return report('Choose a playlist under 2 MB.');
+              const matches=playlist(allEntries,await f.text());
+              if(matches.length)usePlayer.getState().addToQueue(matches.map(m=>m.track),DOWNLOADS_SOURCE);
+              report(matches.length+' local tracks matched. Only indexed files can be queued.');
+            }catch{report('Could not read playlist.');}
+          }}/>
+        </label>
+        <span role="status">{info}</span>
+      </div>}
       {/* Main Content */}
       {allEntries.length === 0 ? (
         <div className="mx-(--body-gutter) flex flex-col items-center justify-center rounded-artwork-lg bg-[linear-gradient(180deg,color-mix(in_srgb,var(--keyColor)_7%,var(--systemQuinary)),var(--systemQuinary))] px-6 py-16 text-center artwork-stroke">

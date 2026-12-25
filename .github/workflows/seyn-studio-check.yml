@@ -28,6 +28,8 @@ jobs:
           node-version: 22
           cache: pnpm
           cache-dependency-path: pc/pnpm-lock.yaml
+      - name: Test Studio math and library filters
+        run: node --experimental-strip-types --test tests/studio.test.mjs
       - name: Install locked desktop dependencies
         run: pnpm install --frozen-lockfile
       - name: Generate original Seyn Windows icons

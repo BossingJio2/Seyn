@@ -1,7 +1,7 @@
 // First: the `browser` global the extension's lib code expects.
 import { chromeUserAgent, EXTENSION_ORIGIN, extensionStorage, setTabsHost } from './browserShim';
 
-import { app, BrowserWindow, ipcMain, net, protocol, session } from 'electron';
+import { app, globalShortcut, BrowserWindow, ipcMain, net, protocol, session } from 'electron';
 import { existsSync, statSync } from 'node:fs';
 import { join, normalize, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -253,6 +253,7 @@ function serveBridge(): void {
 
 // ---- The window ------------------------------------------------------------------
 
+let startSmall=process.argv.includes('--seyn-minimized');
 function createMainWindow(): void {
   mainWindow = new BrowserWindow({
     width: 1280,
@@ -281,7 +282,10 @@ function createMainWindow(): void {
     },
   });
 
-  mainWindow.once('ready-to-show', () => mainWindow?.show());
+  mainWindow.once('ready-to-show', () => {
+    mainWindow?.show();
+    if (startSmall) { mainWindow?.minimize(); startSmall=false; }
+  });
   thumbar?.attach(mainWindow);
   attachTrayWindow(mainWindow);
 
@@ -345,6 +349,43 @@ app.on('second-instance', showMainWindow);
 
 /** The page's Settings → Desktop section (app/src/desktop.ts, through preload.ts). */
 async function serveDesktopSettings(): Promise<void> {
+  if (process.platform==='win32') {
+    const bindings = [['Ctrl+Alt+Space','togglePlay'],['Ctrl+Alt+Left','previous'],['Ctrl+Alt+Right','next']] as const;
+    const registered:string[]=[];
+    const clearKeys=()=>{for(const key of registered.splice(0)) globalShortcut.unregister(key);};
+    const enableKeys=()=>{
+      clearKeys();
+      for(const [key,action] of bindings){
+        if(!globalShortcut.register(key,()=>mainWindow?.webContents.send('bitchord-playback:tray-action',action))){
+          clearKeys();
+          return false;
+        }
+        registered.push(key);
+      }
+      return true;
+    };
+    if(configGet().studioKeys===true)enableKeys();
+    app.once('will-quit',clearKeys);
+    const args=['--seyn-minimized'];
+    const login=(small:boolean)=>app.getLoginItemSettings({args:small?args:[]}).openAtLogin;
+    ipcMain.handle('seyn:windows', (event,key:unknown,on:unknown)=>{
+      if(!fromPage(event))throw Error('Unexpected window');
+      if(typeof on==='boolean'){
+        if(key==='keys'){
+          if(on&&!enableKeys())throw Error('A shortcut is already used by another app.');
+          if(!on)clearKeys();
+          configSet({studioKeys:on});
+        }
+        if(key==='login'||key==='small'){
+          const small=key==='small'?on:login(true);
+          app.setLoginItemSettings({openAtLogin:key==='login'?on:true,args:small?args:[]});
+        }
+        if(key==='pin')mainWindow?.setAlwaysOnTop(on);
+      }
+      const small=login(true);
+      return {small,login:small||login(false),keys:registered.length===bindings.length,pin:mainWindow?.isAlwaysOnTop()??false};
+    });
+  }
   const update = await setUpTray(() => mainWindow, createMainWindow);
   ipcMain.handle('bitchord-desktop:settings', (event) => (fromPage(event) ? settingsNow() : null));
   ipcMain.handle('bitchord-desktop:set-settings', (event, change: unknown) =>

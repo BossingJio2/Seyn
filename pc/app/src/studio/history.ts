@@ -4,7 +4,7 @@ import {distribute} from './model';
 import type {Track} from '@/data/music/types';
 import type {Candidate} from '@/playback/queue/builder';
 type Entry={id:string,title:string,artist:string,day:string,seconds:number};
-const defaults={record:false,gap:0,discovery:0,skin:'Cover',fps:30,privateMode:false};
+const defaults={noBlur:false,record:false,gap:0,discovery:0,skin:'Cover',fps:30,privateMode:false};
 function read<T>(key:string,fallback:T):T {
   try {return JSON.parse(localStorage.getItem('seyn.'+key) || 'null')??fallback;}
   catch {return fallback;}

@@ -184,6 +184,7 @@ export interface ListedDownloadFile {
 }
 
 interface DesktopApi {
+  windowsOptions?(key?:string,on?:boolean):Promise<{small:boolean,login:boolean,keys:boolean,pin:boolean}>;
   platform: string;
   settings: {
     get(): Promise<DesktopSettings>;
