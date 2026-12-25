@@ -2,7 +2,7 @@ export const frequencies = [20,25,31.5,40,50,63,80,100,125,160,200,250,315,400,5
 export const flat = {
   enabled:false, bands:frequencies.map(()=>0), preamp:0, auto:true, balance:0, width:100,
   bass:0, vocal:0, treble:0, compressor:false, threshold:-24, ratio:4, limiter:true,
-  exciter:0,surround:0,center:1200, boost:0, q:1,
+  reduction:0,exciter:0,surround:0,center:1200, boost:0, q:1,
 };
 export type Tone = typeof flat;
 export function validate(raw: unknown): Tone {
@@ -14,7 +14,7 @@ export function validate(raw: unknown): Tone {
   }
   if (!Array.isArray(t.bands) || t.bands.length!==31 ||
       [t.enabled,t.auto,t.compressor,t.limiter].some(v=>typeof v!=='boolean')) throw Error('Incomplete preset');
-  return { exciter:check(t.exciter??0,0,100),surround:check(t.surround??0,0,100),enabled:t.enabled, auto:t.auto, compressor:t.compressor, limiter:t.limiter,
+  return { reduction:check(t.reduction??0,0,100),exciter:check(t.exciter??0,0,100),surround:check(t.surround??0,0,100),enabled:t.enabled, auto:t.auto, compressor:t.compressor, limiter:t.limiter,
     bands:t.bands.map(n=>check(n,-12,12)), preamp:check(t.preamp,-24,6),
     balance:check(t.balance,-100,100), width:check(t.width,0,180),
     bass:check(t.bass,-12,12), vocal:check(t.vocal,-12,12), treble:check(t.treble,-12,12),
@@ -23,8 +23,10 @@ export function validate(raw: unknown): Tone {
 }
 export const headroom = (t:Tone) => t.preamp - (t.auto ? Math.max(0,...t.bands) +
   Math.max(0,t.bass,t.vocal,t.treble) + Math.max(0,t.boost) : 0);
-export function panMatrix(width:number,balance:number) {
-  const mid=(1+width/100)/2, side=1-mid;
+export function panMatrix(width:number,balance:number,reduction=0) {
+  // Attenuate the common (mid) component without changing the difference signal.
+  const common=1-reduction/100;
+  const mid=(common+width/100)/2, side=(common-width/100)/2;
   const left=Math.min(1,1-balance/100), right=Math.min(1,1+balance/100);
   return [mid*left,side*left,side*right,mid*right];
 }

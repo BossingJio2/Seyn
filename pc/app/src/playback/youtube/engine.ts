@@ -1408,6 +1408,7 @@ export class YouTubeEngine {
     if (!prefetch && autoplay && await isExclusiveAudioRequested()) {
       this.checkCurrent(generation);
       const opened=await startExclusiveForLocal(local.path,startSec,true).catch(()=>null);
+      if(this.generation!==generation && opened?.ok)void releaseExclusiveSession();
       this.checkCurrent(generation);
       if(opened?.ok){
         const info=opened.state;

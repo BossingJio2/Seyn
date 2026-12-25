@@ -262,7 +262,7 @@ export default function PlaybackSettingsPage() {
               )}
             </section>
             <p className={settingsUi.footer}>
-              Lower the hardware volume before enabling. Exclusive output skips all Seyn DSP including the limiter. Bluetooth uses shared playback. While WASAPI Exclusive is active, BitChord locks the chosen DAC at the track’s sample rate and
+              Lower the hardware volume before enabling. Exclusive output skips all Seyn DSP including the limiter. Bluetooth uses shared playback. While WASAPI Exclusive is active, Seyn locks the chosen DAC at the track’s sample rate and
               bypasses app digital volume, Crossfade, and Automix DSP. Other Windows apps cannot play to that exclusive endpoint until
               playback pauses or switches back.
             </p>

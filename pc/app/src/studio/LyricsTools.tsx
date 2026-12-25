@@ -43,14 +43,18 @@ function Microphone(){
 }
 function Floating({close}:{close:()=>void}){
   const {data}=useLyrics();
-  const now=usePlayer(s=>s.nowPlaying);
+  const now=usePlayer(s=>s.nowPlaying),playing=usePlayer(s=>s.status==='playing');
   const [ms,tick]=useState(0);
   useEffect(()=>{const id=setInterval(()=>tick((getPlayhead()?.sec??0)*1000),100);return ()=>clearInterval(id);},[]);
   const lines=data?.lines??[];
   const i=lines.findLastIndex(l=>l.timeMs<=ms);
   return <div style={{background:'#12111b',color:'white',minHeight:'100vh',font:'600 22px system-ui',padding:'5vw'}}>
     <button onClick={close} style={{float:'right'}}>Close</button><small>{now?.title}</small>
-    <p>{lines[i]?.text||'…'}</p><p style={{opacity:0.5}}>{lines[i+1]?.text}</p></div>;
+    <div style={{marginTop:14,display:'flex',gap:12}}>
+      <button onClick={()=>usePlayer.getState().previous()}>Previous</button>
+      <button onClick={()=>usePlayer.getState().togglePlay()}>{playing?'Pause':'Play'}</button>
+      <button onClick={()=>usePlayer.getState().next()}>Next</button>
+    </div><p>{lines[i]?.text||'…'}</p><p style={{opacity:0.5}}>{lines[i+1]?.text}</p></div>;
 }
 export function LyricsTools(){
   const id=usePlayer(s=>s.nowPlaying?.videoId),title=usePlayer(s=>s.nowPlaying?.title);

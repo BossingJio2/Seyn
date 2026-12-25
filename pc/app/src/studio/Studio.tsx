@@ -52,7 +52,8 @@ function Rack(){
     <div className="ss-row">{toggle('auto','Auto preamp')}<small>Effective gain {headroom(t)} dB</small>{toggle('limiter','Limiter')}</div>
     <div className="ss-grid">{range('preamp','Preamp',-24,6)}{range('balance','Balance',-100,100,'%')}{range('width','Stereo width',0,180,'%')}
       {range('bass','Bass')}{range('vocal','Vocal presence')}{range('treble','Air')}</div>
-    <div className="ss-grid">{range('exciter','Harmonic exciter',0,100,'%')}{range('surround','Virtual surround',0,100,'%')}</div>
+    <div className="ss-grid">{range('exciter','Harmonic exciter',0,100,'%')}{range('surround','Virtual surround',0,100,'%')}{range('reduction','Vocal reduction',0,100,'%')}</div>
+    <p>Vocal reduction lowers all centered sounds, including bass and drums. Full reduction silences mono tracks.</p>
     <h2>Level matching</h2>
     <label>ReplayGain <select value={gainMode} onChange={e=>usePrefs.setState({gainMode:e.target.value})}>
       {['Off','Track','Album','Source'].map(v=><option key={v}>{v}</option>)}</select></label>

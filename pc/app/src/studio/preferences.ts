@@ -1,6 +1,6 @@
 import {usePrefs} from './history';
 import {useDownloads} from '@/playback/downloadedStore';
-import {useTone,save,normalize} from './audio';
+import {useTone,save,normalize,scheduledTone,savedTone} from './audio';
 import {validate,type Tone} from './model';
 import {desktop} from '@/desktop';
 import {usePlayer} from '@/state/player';
@@ -18,7 +18,7 @@ export async function remember(){
   const device=await output();
   if(!device)return 'No default WASAPI output detected.';
   const items=profiles();
-  items[device.id]={tone:useTone.getState(),volume:usePlayer.getState().volume};
+  items[device.id]={tone:savedTone(),volume:usePlayer.getState().volume};
   save('outputs',items);
   usePrefs.setState({autoDevice:true});
   return 'Saved for '+device.name;
@@ -43,9 +43,14 @@ export function startPreferences(){
     const entry=profiles()[last];
     if(!entry||!prefs.autoDevice||player.exclusiveState?.active)return;
     try{
-      useTone.setState(validate(entry.tone));
+      const base=validate(entry.tone);
+      if(night){night=base;scheduledTone(base);save('tone',base);useTone.setState({...base,...quietSettings(base)});}
+      else useTone.setState(base);
       if(!player.muted&&Number.isFinite(entry.volume))player.setVolume(entry.volume);
     }catch{/* Ignore damaged local profiles. */}
+  }
+  function quietSettings(t:Tone){
+    return {compressor:true,threshold:-32,ratio:6,preamp:Math.min(-4,t.preamp),enabled:true};
   }
   function apply(){
     level();
@@ -53,8 +58,8 @@ export function startPreferences(){
     const quiet=p.midnight&&(hour>=22||hour<6);
     if(quiet&&!night){
       night=useTone.getState();
-      useTone.setState({compressor:true,threshold:-32,ratio:6,preamp:Math.min(-4,night.preamp),enabled:true});
-    }else if(!quiet&&night){useTone.setState(night);night=undefined;}
+      scheduledTone(night);useTone.setState(quietSettings(night));
+    }else if(!quiet&&night){scheduledTone();useTone.setState(night);night=undefined;}
     root.dataset.seyn=[p.oled?'oled':'',p.game?'game':'',p.compact?'compact':'',p.focus?'focus':'',p.atmosphere&&!p.game&&!quiet?'ambient':'',quiet?'night':''].join(' ');
     if(p.accent)root.style.setProperty('--keyColor',p.accent);else root.style.removeProperty('--keyColor');
     root.style.setProperty('--seyn-font',p.font||'inherit');
@@ -71,5 +76,5 @@ export function startPreferences(){
     busy=true;
     try{await (await import('@/playback/download')).syncDownloadsWithDisk();}finally{busy=false;}
   },60000);
-  return ()=>{alive=false;stop();stopLevel();stopIndex();clearInterval(timer);clearInterval(scan);navigator.mediaDevices?.removeEventListener('devicechange',changed);};
+  return ()=>{alive=false;stop();if(night){scheduledTone();useTone.setState(night);}stopLevel();stopIndex();clearInterval(timer);clearInterval(scan);navigator.mediaDevices?.removeEventListener('devicechange',changed);};
 }

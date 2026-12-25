@@ -51,3 +51,9 @@ test('legacy presets import with new effects off',()=>{
  assert.deepEqual(validate(old),flat);
  assert.throws(()=>validate({...flat,exciter:120}));
 });
+test('vocal reduction cancels center, preserves side and loads older presets',()=>{
+  const [a,b,c,d]=panMatrix(100,0,100);
+  assert.equal(a+b,0);assert.equal(c+d,0);assert.equal(a-b,1);
+  assert.equal(validate({...flat,reduction:undefined}).reduction,0);
+  assert.throws(()=>validate({...flat,reduction:101}));
+});

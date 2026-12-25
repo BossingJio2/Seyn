@@ -11,7 +11,10 @@ export function save(key:string,value:unknown) {
   try { localStorage.setItem('seyn.'+key,JSON.stringify(value)); }
   catch { useMeter.setState({error:'Could not save changes on this device.'}); }
 }
-useTone.subscribe(t=>save('tone',t));
+let dayTone:Tone|undefined;
+export function scheduledTone(base?:Tone){dayTone=base;}
+export function savedTone(){return dayTone??useTone.getState();}
+useTone.subscribe(t=>{if(!dayTone)save('tone',t);});
 
 /** A dry route costs no filter work. Rebuild only when toggling the rack. */
 let gainStage:GainNode|undefined;
@@ -76,7 +79,7 @@ export function installRack(ctx:AudioContext,master:GainNode) {
         eq.forEach((n,i)=>set(n.gain,frequencies[i]!<ctx.sampleRate/2?v.bands[i]!:0));
         set(bass.gain,v.bass); set(voice.gain,v.vocal); set(air.gain,v.treble);
         set(param.frequency,Math.min(ctx.sampleRate*0.49,v.center)); set(param.Q,v.q); set(param.gain,v.boost);
-        panMatrix(v.width,v.balance).forEach((n,i)=>set(matrix[i]!.gain,n));
+        panMatrix(v.width,v.balance,v.reduction).forEach((n,i)=>set(matrix[i]!.gain,n));
         set(compressor.threshold,v.threshold); set(compressor.ratio,v.ratio);
         const routing=String(v.compressor)+v.limiter;
         if(mode!==routing) {
