@@ -5,7 +5,7 @@ import { extensionQueryKey } from '@/extension/useExtension';
 import { artworkAtPixels } from '@/lib/artwork';
 import { queryClient } from '@/lib/queryClient';
 import {useMeter,useTone} from '@/studio/audio';
-import {recordTime,tuneStation,usePrefs} from '@/studio/history';
+import {recordTime,tuneStation,usePrefs,useReplay} from '@/studio/history';
 import { extendStation } from '@/playback/queue/builder';
 import {
   applyJump,
@@ -1056,6 +1056,11 @@ export const usePlayer = create<PlayerState>()((set, get) => ({
     set((s) => ({ nextPulse: s.nextPulse + 1 }));
     const r = remote();
     if (r) return r.next();
+    const prefs=usePrefs.getState(),song=get().nowPlaying;
+    if(song&&prefs.record&&!prefs.privateMode&&get().status==='playing'&&(getPlayhead()?.sec??Infinity)<30){
+      flushListening();
+      useReplay.setState(({rows})=>({rows:rows.map((row,i)=>!i&&row.id===song.videoId?{...row,skips:(row.skips??0)+1}:row)}));
+    }
     void advance(false).then(intent);
   },
 
@@ -2303,7 +2308,7 @@ function bindElement(deck: Deck, n: number) {
     usePlayer.setState({ status });
     if (status === 'playing') {
       syncAutomix();
-      if(useTone.getState().enabled) armStudio();
+      if(useTone.getState().enabled||(usePrefs.getState().reactive&&usePrefs.getState().atmosphere&&!usePrefs.getState().game)) armStudio();
     }
   };
   element.addEventListener('playing', () => {

@@ -1,3 +1,6 @@
+import {inSchedule} from './discovery';
+import {useMeter} from './audio';
+import {armStudio} from '@/state/player';
 import {usePrefs} from './history';
 import {useDownloads} from '@/playback/downloadedStore';
 import {useTone,save,normalize,scheduledTone,savedTone} from './audio';
@@ -57,7 +60,7 @@ export function startPreferences(){
   function apply(){
     level();
     const p=usePrefs.getState(),hour=new Date().getHours();
-    const quiet=p.midnight&&(hour>=22||hour<6);
+    const quiet=p.midnight&&inSchedule(hour,p.startNight,p.endNight);
     if(quiet&&!night){
       night=useTone.getState();
       scheduledTone(night);useTone.setState(quietSettings(night));
@@ -66,11 +69,32 @@ export function startPreferences(){
     if(p.accent)root.style.setProperty('--keyColor',p.accent);else root.style.removeProperty('--keyColor');
     root.style.setProperty('--seyn-font',p.font||'inherit');
     root.style.setProperty('--seyn-blur',p.blur+'px');
-    localStorage.setItem('seyn.filename',p.template);
+    localStorage.setItem('seyn.buffer',String(p.buffer));
+    if(p.reactive&&p.atmosphere&&!p.game&&!useMeter.getState().node)armStudio();
+    localStorage.setItem('seyn.filename',p.template==='Custom'?'custom:'+p.customName:p.template);
   }
+  let motion:ReturnType<typeof setInterval>|undefined;
+  function animate(){
+    clearInterval(motion);
+    const p=usePrefs.getState();
+    root.style.removeProperty('--seyn-pulse');
+    if(!p.reactive||!p.atmosphere||p.game||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+    const bins=new Uint8Array(64);
+    motion=setInterval(()=>{
+      const node=useMeter.getState().node,s=usePlayer.getState();
+      if(document.hidden||s.status!=='playing'||s.exclusiveState?.active)return;
+      if(!node)return;
+      node.getByteFrequencyData(bins);
+      const count=Math.min(64,Math.max(1,Math.round(180*node.fftSize/node.context.sampleRate)));
+      const bass=bins.subarray(0,count).reduce((a,b)=>a+b,0)/count;
+      root.style.setProperty('--seyn-pulse',Math.round(12+32*(bass/255)**2)+'%');
+    },100);
+  }
+  animate();
+  const stopMotion=usePrefs.subscribe((p,b)=>{if(b.game!==p.game||b.reactive!==p.reactive||b.atmosphere!==p.atmosphere)animate();});
   apply();void changed();
   const stop=usePrefs.subscribe(apply);
   const timer=setInterval(apply,60000);
   navigator.mediaDevices?.addEventListener('devicechange',changed);
-  return ()=>{alive=false;stop();if(night){scheduledTone();useTone.setState(night);}stopLevel();stopIndex();clearInterval(timer);navigator.mediaDevices?.removeEventListener('devicechange',changed);};
+  return ()=>{alive=false;stop();stopMotion();clearInterval(motion);if(night){scheduledTone();useTone.setState(night);}stopLevel();stopIndex();clearInterval(timer);navigator.mediaDevices?.removeEventListener('devicechange',changed);};
 }

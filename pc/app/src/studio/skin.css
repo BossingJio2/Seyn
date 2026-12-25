@@ -16,6 +16,6 @@ html[data-seyn~=night] #scrollable-page{filter:brightness(.75)}
 html[data-seyn~=focus] #scrollable-page>*:not(.seyn-studio){filter:saturate(.3)}
 html[data-seyn] #scrollable-page{font-family:var(--seyn-font)}
 html[data-seyn] .glass-pill{backdrop-filter:blur(var(--seyn-blur))}
-html[data-seyn~=ambient] #scrollable-page{background:radial-gradient(ellipse at 20% 0%,color-mix(in srgb,var(--keyColor) 20%,transparent),transparent 65%),linear-gradient(120deg,#734baf22,#2c999522);background-size:170% 150%;animation:seyn-drift 14s ease-in-out infinite alternate}
+html[data-seyn~=ambient] #scrollable-page{background:radial-gradient(ellipse at 20% 0%,color-mix(in srgb,var(--keyColor) var(--seyn-pulse,20%),transparent),transparent 65%),linear-gradient(120deg,#734baf22,#2c999522);background-size:170% 150%;animation:seyn-drift 14s ease-in-out infinite alternate}
 @keyframes seyn-drift{to{background-position:100% 80%}}
 @media(prefers-reduced-motion:reduce){html[data-seyn~=ambient] #scrollable-page{animation:none}}

@@ -1,11 +1,11 @@
 import { app } from 'electron';
-import { mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 /** Dev builds (launched with --dev) get their own folder, so they never clobber a release install's data. */
 export const DEV = process.argv.includes('--dev');
 
-export const portable=process.argv.includes('--portable');
+export const portable=process.argv.includes('--portable')||existsSync(join(dirname(app.getPath('exe')),'Seyn.portable'));
 const portableRoot=join(dirname(app.getPath('exe')),'Seyn-Data');
 if(portable){
   const profile=join(portableRoot,'profile');

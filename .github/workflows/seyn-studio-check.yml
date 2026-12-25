@@ -67,3 +67,33 @@ jobs:
           name: Seyn-Audio-Preview-x64
           path: pc/artifacts/
           if-no-files-found: error
+      - name: Validate packaged WASAPI and prepare standalone copy
+        run: |
+          cd desktop/release/win-unpacked
+          test -f Seyn.exe
+          test -f resources/app.asar.unpacked/out/wasapi_exclusive.node
+          echo "Keep this file here to store your profile under Seyn-Data." > Seyn.portable
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Seyn-Portable-x64
+          path: pc/desktop/release/win-unpacked/
+          if-no-files-found: error
+      - name: Launch packaged portable application on Windows
+        shell: pwsh
+        working-directory: pc/desktop/release/win-unpacked
+        run: |
+          $process = Start-Process -FilePath .\Seyn.exe -PassThru
+          try {
+            for ($attempt=0; $attempt -lt 45; $attempt++) {
+              Start-Sleep -Seconds 1
+              $process.Refresh()
+              if ($process.HasExited) { throw "Seyn exited during startup" }
+              if ($process.MainWindowHandle -ne 0 -and (Test-Path .\Seyn-Data\profile)) {
+                Write-Output "Seyn opened a Windows desktop window and created its portable profile"
+                exit 0
+              }
+            }
+            throw "Windows application did not open its main window"
+          } finally {
+            if (!$process.HasExited) { Stop-Process -Id $process.Id -Force }
+          }

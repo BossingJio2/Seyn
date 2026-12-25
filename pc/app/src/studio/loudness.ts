@@ -37,7 +37,7 @@ export function integrated(channels:Float32Array[]){
   const relative=average(blocks)/10;
   return {lufs:-0.691+10*Math.log10(average(blocks.filter(n=>n>relative))),peakDb:20*Math.log10(peak)};
 }
-export type Reading=ReturnType<typeof integrated>;
+export type Reading=ReturnType<typeof integrated>&{bpm?:number,mood?:string,energy?:number};
 export function correction(reading:Reading,target:number){
   return Math.max(-24,Math.min(6,target-reading.lufs,-1-reading.peakDb));
 }

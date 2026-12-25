@@ -81,3 +81,67 @@ test('mic practice rejects silence, recognizes A4 and scores exact notes',()=>{
   assert.equal(guide('0 1 69')[0].note,69);
   assert.throws(()=>guide('0 2 69\n1 3 70'));
 });
+import vm from 'node:vm';
+import {readFileSync} from 'node:fs';
+function tap(rate){
+  let Meter;
+  const results=[];
+  vm.runInNewContext(readFileSync(new URL('../app/src/studio/live.js',import.meta.url),'utf8'),{
+    sampleRate:rate,AudioWorkletProcessor:class{port={postMessage:r=>results.push(r)};},
+    registerProcessor:(_,impl)=>{Meter=impl;}
+  });
+  return {tap:new Meter(),results};
+}
+test('live loudness uses independent channels and 400 ms and 3 s windows',()=>{
+  for(const rate of [44100,48000]){
+    const {tap:meter,results}=tap(rate);
+    const l=Float32Array.from({length:rate*3},(_,i)=>0.1*Math.sin(2000*Math.PI*i/rate));
+    meter.process([[l,new Float32Array(l.length)]]);
+    assert.equal(results[2].moment,null);assert.equal(results[28].short,null);
+    const last=results.at(-1);
+    assert.ok(Math.abs(last.short+23)<0.1);
+    assert.ok(Math.abs(last.levels[0].rms-0.07071)<0.0001);
+    assert.equal(last.levels[1].peak,0);
+    assert.equal(last.over,0);
+  }
+});
+test('inter-sample overs are counted and peak hold resets',()=>{
+  const {tap:meter,results}=tap(48000);
+  const x=Float32Array.from({length:4800},(_,i)=>i%4<2?0.85:-0.85);
+  meter.process([[x]]);assert.ok(results[0].hold>1);assert.equal(results[0].over,1);
+  meter.port.onmessage();meter.process([[new Float32Array(9600)]]);
+  assert.equal(results.at(-1).levels[0].peak,0);
+});
+import {features,inSchedule,forgotten} from '../app/src/studio/discovery.ts';
+test('onset analysis and a quiet signal',()=>{
+  const pcm=new Float32Array(480000);
+  for(let i=0;i<pcm.length;i+=24000)pcm.fill(.7,i,i+960);
+  assert.equal(features(pcm,-12).bpm,120);
+  assert.equal(features(new Float32Array(48000),-50).bpm,0);
+});
+test('Midnight supports both overnight and same-day schedules',()=>{
+  assert.equal(inSchedule(2,22,6),true);assert.equal(inSchedule(6,22,6),false);
+  assert.equal(inSchedule(14,12,15),true);assert.equal(inSchedule(15,12,15),false);
+});
+test('Forgotten Favorites applies both playtime and recency',()=>{
+  const now=Date.parse('2026-03-14');
+  assert.equal(forgotten('2026-01-01',180,now),true);
+  assert.equal(forgotten('2026-01-01',179,now),false);
+  assert.equal(forgotten('2026-03-13',999,now),false);
+});
+test('ID3v2.3 and 2.4 title, artist and gain tags',async()=>{
+ const folder=await mkdtemp(join(tmpdir(),'seyn-id3-'));
+ try{
+   for(const v of [3,4]){
+     const frame=(id,text)=>{
+       const bytes=Buffer.from(text);
+       return Buffer.concat([Buffer.from(id),Buffer.from([0,0,0,bytes.length+1,0,0,3]),bytes]);
+     };
+     const body=Buffer.concat([frame('TIT2','Track'),frame('TPE1','Artist'),frame('TXXX','REPLAYGAIN_TRACK_GAIN\0-5.5 dB')]);
+     const file=join(folder,'sample.mp3');
+     await writeFile(file,Buffer.concat([Buffer.from('ID3'),Buffer.from([v,0,0,0,0,0,body.length]),body]));
+     const result=await readMediaTags(file);
+     assert.equal(result.trackGain,-5.5);assert.equal(result.artist,'Artist');assert.equal(result.title,'Track');
+   }
+ }finally{await rm(folder,{recursive:true,force:true});}
+});

@@ -5,6 +5,7 @@ import {persistDownloadedMeta,useDownloads} from '@/playback/downloadedStore';
 import {usePrefs,useReplay} from './history';
 import {desktop} from '@/desktop';
 import {remember} from './preferences';
+import {forgotten} from './discovery';
 import {distribute} from './model';
 import {save} from './audio';
 import type {Track} from '@/data/music/types';
@@ -13,13 +14,22 @@ export function Extras(){
   const [info,report]=useState('');
   return <section><h2>Appearance and performance</h2>
     <div className="ss-grid">
-    {([['oled','OLED black'],['compact','Compact layout'],['hideNew','Hide New in sidebar'],['atmosphere','Atmosphere · animated background'],['game','Game mode · reduce motion and analysis'],['midnight','Midnight · 10 PM to 6 AM compression'],['autoDevice','Recall saved device profiles'],['pauseDisconnect','Pause when default output changes'],['watch','Monitor music folders for changes']] as const).map(([key,name])=>
+    {([['oled','OLED black'],['compact','Compact layout'],['hideNew','Hide New in sidebar'],['atmosphere','Atmosphere · animated background'],['game','Game mode · reduce motion and analysis'],['reactive','React to bass in Atmosphere'],['midnight','Midnight · scheduled compression'],['autoDevice','Recall saved device profiles'],['pauseDisconnect','Pause when default output changes'],['watch','Monitor music folders for changes']] as const).map(([key,name])=>
       <label key={key}><input type="checkbox" checked={p[key]} onChange={e=>set({[key]:e.target.checked})}/> {name}</label>)}
+    {(['startNight','endNight'] as const).map(key=><label key={key}>{key==='startNight'?'Midnight starts':'Midnight ends'} <select value={p[key]} onChange={e=>set({[key]:Number(e.target.value)})}>{Array.from({length:24},(_,hour)=><option key={hour} value={hour}>{String(hour).padStart(2,'0')}:00</option>)}</select></label>)}
+    <label>Performance profile <select value={p.profile} onChange={e=>{
+      const profile=e.target.value;
+      set({profile,game:profile==='Economy',fps:profile==='Economy'?10:profile==='Balanced'?30:60,buffer:profile==='Economy'?1024:profile==='Balanced'?512:256,fft:profile==='Economy'?2048:profile==='Balanced'?4096:8192});
+    }}>{['Economy','Balanced','Performance'].map(name=><option key={name}>{name}</option>)}</select></label>
+    <label>Shared audio buffer hint <select value={p.buffer} onChange={e=>set({buffer:Number(e.target.value)})}>{[256,512,1024,2048].map(n=><option key={n} value={n}>{n} frames at 48 kHz</option>)}</select></label>
+    {['/home','/search'].map(item=><label key={item}><input type="checkbox" checked={!p.hidden.includes(item)} onChange={e=>set({hidden:e.target.checked?p.hidden.filter(r=>r!==item):[...p.hidden,item]})}/> Show {item.slice(1)} in sidebar</label>)}
     <label>Accent <input type="color" value={p.accent||'#916bff'} onChange={e=>set({accent:e.target.value})}/></label>
     <label>Font <select value={p.font} onChange={e=>set({font:e.target.value})}>{['','Segoe UI','Arial','Georgia','Consolas'].map(s=><option key={s} value={s}>{s||'Default'}</option>)}</select></label>
     <label>Glass blur · {p.blur}px<input type="range" min={0} max={40} value={p.blur} onChange={e=>set({blur:e.target.valueAsNumber})}/></label>
-    <label>Download names <select value={p.template} onChange={e=>set({template:e.target.value})}>{['Artist - Title','Title','Album - Title'].map(s=><option key={s}>{s}</option>)}</select></label>
+    <label>Download names <select value={p.template} onChange={e=>set({template:e.target.value})}>{['Artist - Title','Title','Album - Title','Custom'].map(s=><option key={s}>{s}</option>)}</select></label>
     </div>
+    {p.template==='Custom'&&<label>Filename pattern <input maxLength={120} value={p.customName} onChange={e=>set({customName:e.target.value})}/> Use {'{artist}, {title}, {album}, {track}'}.</label>}
+    <p>Profiles set the visualizer rate, FFT size, game mode and shared audio buffer hint. Restart for buffer changes. The actual latency depends on Windows and the device.</p>
     <button onClick={()=>void remember().then(report).catch(()=>report('Output unavailable.'))}>Save EQ and volume for current Windows output</button>
     <p role="status">{info}</p>
     <div className="ss-row"><Link to="/settings/desktop">Windows settings →</Link><Link to="/settings/connect">Connect to phone →</Link></div>
@@ -30,6 +40,15 @@ export function Recap({rows}:{rows:Rows}){
   const days=new Map<string,number>(),formats=new Map<string,number>();
   for(const e of rows){days.set(e.day,(days.get(e.day)??0)+e.seconds);const f=e.quality||'Unreported';formats.set(f,(formats.get(f)??0)+e.seconds);}
   const ordered=[...days.keys()].sort();
+  const skips=new Map<string,number>(),songs=new Map<string,number>();
+  for(const row of rows){
+    const name=row.title+' · '+row.artist;
+    if(row.skips)skips.set(name,(skips.get(name)??0)+row.skips);
+    songs.set(row.id,(songs.get(row.id)??0)+(row.plays??0));
+  }
+  const today=new Date(),dateKey=new Date(today.getTime()-today.getTimezoneOffset()*60000).toISOString().slice(0,10);
+  let current=0;
+  for(let day=Date.parse(dateKey);days.has(new Date(day).toISOString().slice(0,10));day-=86400000)current++;
   let streak=0,best=0,last=0;
   for(const day of ordered){const n=Date.parse(day);streak=n-last===86400000?streak+1:1;last=n;best=Math.max(best,streak);}
   function card(){
@@ -44,6 +63,9 @@ export function Recap({rows}:{rows:Rows}){
     const link=document.createElement('a');link.download='Seyn-Replay.png';link.href=c.toDataURL();link.click();
   }
   return <><p>{days.size} listening days · Best streak {best} days · {rows.reduce((n,r)=>n+(r.plays??0),0)} starts</p>
+    <p>Current streak {current} days · {[...songs.values()].filter(v=>v===1).length} tracks started once in this period</p>
+    <details><summary>Most skipped within 30 seconds</summary>
+      {skips.size?[...skips].sort((a,b)=>b[1]-a[1]).slice(0,10).map(([name,n])=><p key={name}>{name} · {n}</p>):<p>No early skips recorded.</p>}</details>
     <div style={{display:'flex',gap:3,flexWrap:'wrap'}}>{ordered.map(d=><span key={d} title={d+' · '+Math.round(days.get(d)!/60)+' min'} style={{background:'#9877ff',borderRadius:3,width:14,height:14,opacity:Math.min(1,.2+days.get(d)!/3600)}}/>)}</div>
     <div className="ss-row"><button disabled={!rows.length} onClick={card}>Save recap PNG</button>
     <details><summary>Audio formats</summary>{[...formats].map(([k,v])=><p key={k}>{k} · {Math.round(v/60)} min</p>)}</details></div></>;
@@ -55,7 +77,12 @@ export function LibraryMix(){
   const meta=useDownloads(s=>s.meta),queue=usePlayer(s=>s.queue),now=usePlayer(s=>s.nowPlaying);
   const rows=useReplay(s=>s.rows),p=usePrefs();
   const [notes,change]=useState(tags),[mode,pick]=useState('Smart Shuffle'),[mood,choose]=useState('Calm'),[local,limit]=useState(false);
-  const current=now?notes[now.videoId]??initial:initial;
+  function tag(id:string){
+    const item=meta[id];
+    const result=item?p.readings[[id,item.sizeBytes,item.downloadedAt].join(':')]:undefined;
+    return notes[id]??(result?.energy?{energy:result.energy,mood:result.mood??'',note:''}:undefined);
+  }
+  const current=now?tag(now.videoId)??initial:initial;
   function patch(v:Partial<Tag>){
     if(!now)return;const next={...notes,[now.videoId]:{...current,...v}};change(next);save('tags',next);
   }
@@ -64,16 +91,17 @@ export function LibraryMix(){
   if(!p.privateMode)for(const row of rows){if(!recent.has(row.id))recent.set(row.id,row.day);seconds.set(row.id,(seconds.get(row.id)??0)+row.seconds);}
   const hour=new Date().getHours();
   const target=mode==='Time of day'?(hour<6||hour>=21?2:hour<12?6:8):current.energy;
-  const energy=(t:Track)=>notes[t.videoId]?.energy??5;
+  const energy=(t:Track)=>tag(t.videoId)?.energy??5;
   const artist=(t:Track)=>t.artists[0]?.name??'';
   function build(){
     const items=pool.filter(t=>t.videoId!==now?.videoId&&!t.unavailable);
     for(let i=items.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[items[i],items[j]]=[items[j]!,items[i]!];}
-    if(mode==='Mood Mix')return items.filter(t=>notes[t.videoId]?.mood===mood);
-    if(mode==='Journey')return items.filter(t=>notes[t.videoId]).sort((a,b)=>energy(a)-energy(b));
+    if(mode==='Mood Mix')return items.filter(t=>tag(t.videoId)?.mood===mood);
+    if(mode==='Forgotten Favorites')return items.filter(t=>forgotten(recent.get(t.videoId),seconds.get(t.videoId)??0)).sort((a,b)=>seconds.get(b.videoId)!-seconds.get(a.videoId)!);
+    if(mode==='Journey')return items.filter(t=>tag(t.videoId)).sort((a,b)=>energy(a)-energy(b));
     if(mode==='Time Capsule')return items.filter(t=>recent.has(t.videoId)).sort((a,b)=>recent.get(a.videoId)!.localeCompare(recent.get(b.videoId)!));
     if(mode==='Smart Shuffle')return distribute(items.sort((a,b)=>(seconds.get(a.videoId)??0)-(seconds.get(b.videoId)??0)),[],Math.max(p.gap,1),artist);
-    return items.filter(t=>notes[t.videoId]).sort((a,b)=>Math.abs(energy(a)-target)-Math.abs(energy(b)-target));
+    return items.filter(t=>tag(t.videoId)).sort((a,b)=>Math.abs(energy(a)-target)-Math.abs(energy(b)-target));
   }
   const [result,show]=useState<Track[]>([]);
   useEffect(()=>show([]),[mode,mood,local,notes,p.privateMode]);
@@ -82,14 +110,14 @@ export function LibraryMix(){
     <div className="ss-row"><select aria-label="Song mood" value={current.mood} onChange={e=>patch({mood:e.target.value})}>{['','Calm','Happy','Focus','Melancholy','Workout'].map(m=><option key={m} value={m}>{m||'Choose mood'}</option>)}</select>
     <label>Energy {current.energy}<input type="range" min={1} max={10} value={current.energy} onChange={e=>patch({energy:e.target.valueAsNumber})}/></label></div></>}
     <p>Tags and notes stay on this computer. Journey orders tagged songs from low to high energy.</p></section>
-    <section><h2>Build a mix</h2><p>Uses {pool.length} songs from Downloads and your queue. Time Capsule uses local Replay history.</p>
-    <div className="ss-row"><select value={mode} onChange={e=>pick(e.target.value)}>{['Smart Shuffle','Mood Mix','Energy match','Time of day','Time Capsule','Journey'].map(m=><option key={m}>{m}</option>)}</select>
+    <section><h2>Build a mix</h2><p>Uses {pool.length} songs from Downloads and your queue. Time Capsule uses local Replay history. Forgotten Favorites finds tracks heard for at least three minutes and last played 30 or more days ago.</p>
+    <div className="ss-row"><select value={mode} onChange={e=>pick(e.target.value)}>{['Smart Shuffle','Mood Mix','Energy match','Time of day','Time Capsule','Forgotten Favorites','Journey'].map(m=><option key={m}>{m}</option>)}</select>
     {mode==='Mood Mix'&&<select value={mood} onChange={e=>choose(e.target.value)}>{['Calm','Happy','Focus','Melancholy','Workout'].map(m=><option key={m}>{m}</option>)}</select>}
     <label><input type="checkbox" checked={local} onChange={e=>limit(e.target.checked)}/> Downloads only</label>
     <button onClick={()=>show(build().slice(0,50))}>Generate</button>
     <button disabled={!result.length} onClick={()=>usePlayer.getState().playTracks(result,0,{type:'other',title:mode})}>Play {result.length} tracks</button></div>
     {result.map(t=><p key={t.videoId}>{t.title} · {artist(t)}</p>)}
-    {!result.length&&<p>Choose a mix and generate it. Mood and energy mixes need tagged tracks.</p>}</section></>;
+    {!result.length&&<p>Choose a mix and generate it. Analyze local tracks in Audio Studio or add mood and energy tags here.</p>}</section></>;
 }
 function Folders(){
   const [dirs,update]=useState<{roots:string[],destination:string,recursive?:boolean}>({roots:[],destination:''});

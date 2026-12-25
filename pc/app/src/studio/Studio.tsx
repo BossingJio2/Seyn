@@ -59,7 +59,7 @@ function Rack(){
     <h2>Level matching</h2>
     <label>Normalization <select value={gainMode} onChange={e=>usePrefs.setState({gainMode:e.target.value})}>
       {['Off','Track','Album','Source','LUFS'].map(v=><option key={v}>{v}</option>)}</select></label>
-    <p>Track and Album read scanned FLAC gain tags. Source attenuates tracks with positive loudness metadata. Missing tags leave gain unchanged.</p><Measure/>
+    <p>Track and Album read scanned FLAC and MP3 ID3 gain tags. Source attenuates tracks with positive loudness metadata. Missing tags leave gain unchanged.</p><Measure/>
     <h2>Parametric EQ</h2><div className="ss-grid">{range('center','Frequency',30,16000,' Hz',10)}{range('boost','Gain')}{range('q','Q',0.1,12,'',0.1)}</div>
     {toggle('compressor','Compressor')}
     {t.compressor&&<div className="ss-grid">{range('threshold','Threshold',-60,0)}{range('ratio','Ratio',1,20,':1')}</div>}
@@ -83,6 +83,8 @@ function Replay(){
   const prefs=usePrefs(),set=usePrefs.setState, rows=useReplay(s=>s.rows);
   const [days,period]=useState(30);
   const since=new Date(); since.setHours(0,0,0,0); since.setDate(since.getDate()-days+1);
+  if(days===-1)since.setFullYear(new Date().getFullYear(),new Date().getMonth(),1);
+  if(days===-2)since.setFullYear(new Date().getFullYear(),0,1);
   const list=rows.filter(r=>new Date(r.day+'T00:00:00')>=since);
   const top=new Map<string,number>(), artists=new Map<string,number>();
   for(const r of list){
@@ -95,7 +97,7 @@ function Replay(){
   return <section><h2>Replay</h2><div className="ss-row">
     <label><input type="checkbox" checked={prefs.record} onChange={e=>set({record:e.target.checked})}/> Count listening time locally</label>
     <label><input type="checkbox" checked={prefs.privateMode} onChange={e=>set({privateMode:e.target.checked})}/> Pause Replay and personalization</label>
-    <select aria-label="Replay period" value={days} onChange={e=>period(Number(e.target.value))}>{[1,7,30,365].map(d=><option key={d} value={d}>{d===1?'Today':'Last '+d+' days'}</option>)}</select></div>
+    <select aria-label="Replay period" value={days} onChange={e=>period(Number(e.target.value))}><option value={-1}>This month</option><option value={-2}>This year</option>{[1,7,30,365].map(d=><option key={d} value={d}>{d===1?'Today':'Last '+d+' days'}</option>)}</select></div>
     <p>Stores up to 3,000 daily track totals here. External account history is managed separately.</p>
     <h2>{Math.floor(list.reduce((n,r)=>n+r.seconds,0)/60)} minutes · {top.size} tracks · {artists.size} artists</h2>
     <Recap rows={list}/><div className="ss-grid"><div><h3>Top tracks</h3>{rank(top)}</div><div><h3>Top artists</h3>{rank(artists)}</div></div>
@@ -110,7 +112,8 @@ function Personal(){
     <label><input type="checkbox" checked={prefs.noBlur} onChange={e=>set({noBlur:e.target.checked})}/> Keep inactive lyric lines sharp</label>
     <h2>Radio and AutoPlay</h2>
     <div className="ss-grid"><Range name="Artist cooldown" value={prefs.gap} change={gap=>set({gap})} min={0} max={10} unit=" tracks"/>
-    <Range name="Favor unheard tracks" min={0} max={100} unit="%" value={prefs.discovery} change={discovery=>set({discovery})}/></div>
+    <Range name="Avoid recent repeats" value={prefs.cooldown} change={cooldown=>set({cooldown})} min={0} max={100} unit=" tracks"/>
+    <Range name="Favor unheard tracks"  min={0} max={100} unit="%" value={prefs.discovery} change={discovery=>set({discovery})}/></div>
     <p>Applies to new suggestions when alternatives exist. Discovery uses your local Replay history.</p>
     <h2>Analyzer refresh rate</h2><div className="ss-row">{[10,20,30,60].map(f=>
       <button key={f} aria-pressed={prefs.fps===f} onClick={()=>set({fps:f})}>{f} fps</button>)}</div>

@@ -254,6 +254,7 @@ async function inspectFile(
     const stats = await handle.stat();
     const head = await readRange(handle, 0, 12);
     if (head.byteLength < 8) return { tags: { ...EMPTY_TAGS }, cover: null };
+    if(head.toString('latin1',0,3)==='ID3')return await readId3(handle,head,wantCover);
 
     if (head.subarray(0, 4).toString('ascii') === 'fLaC') {
       return await readFlac(handle, wantCover);
@@ -277,4 +278,61 @@ export async function readMediaTags(filePath: string): Promise<MediaFileTags> {
 /** Extracts the embedded front-cover image from a downloaded FLAC or M4A file. */
 export async function readEmbeddedCover(filePath: string): Promise<EmbeddedCover | null> {
   return (await inspectFile(filePath, true)).cover;
+}
+
+// ID3v2.3 / 2.4 text, ReplayGain and embedded JPEG / PNG cover frames.
+function syncSafe(data:Buffer,offset:number){
+  let n=0;
+  for(let i=offset;i<offset+4;i++){
+    const b=data[i];if(b===undefined||b>127)return -1;
+    n=n*128+b;
+  }
+  return n;
+}
+async function readId3(handle:FileHandle,head:Buffer,wantCover:boolean){
+  const tags={...EMPTY_TAGS};
+  let cover:EmbeddedCover|null=null;
+  const version=head[3],size=syncSafe(head,6);
+  if((version!==3&&version!==4)||size<=0||size>MAX_METADATA_CHUNK||(head[5]!&0x80))return {tags,cover};
+  const buf=await readRange(handle,10,size);
+  let pos=0;
+  if(head[5]!&0x40)pos=version===4?syncSafe(buf,0):buf.readUInt32BE(0)+4;
+  while(pos>=0&&pos+10<=buf.length){
+    const id=buf.toString('latin1',pos,pos+4);
+    const length=version===4?syncSafe(buf,pos+4):buf.readUInt32BE(pos+4);
+    const flags=buf[pos+9];
+    pos+=10;
+    if(!/^[A-Z0-9]{4}$/.test(id)||length<1||pos+length>buf.length)break;
+    const raw=buf.subarray(pos,pos+length);pos+=length;
+    if(flags||raw[0]!>3)continue;
+    if(id==='APIC'){
+      const index=raw.indexOf(0,1);
+      if(index<2)continue;
+      const mime=raw.toString('latin1',1,index).toLowerCase();
+      if(mime!=='image/jpeg'&&mime!=='image/png')continue;
+      const step=raw[0]===1||raw[0]===2?2:1;
+      for(let i=index+2;i+step<raw.length;i+=step){
+        if(raw[i]!==0||(step===2&&raw[i+1]!==0))continue;
+        tags.hasCover=true;
+        if(wantCover&&(!cover||raw[index+1]===3))cover={mime,bytes:raw.subarray(i+step)};
+        break;
+      }
+      continue;
+    }
+    if(!id.startsWith('T')||length>65536)continue;
+    const enc=raw[0]===0?'windows-1252':raw[0]===3?'utf-8':raw[0]===2||raw[1]===254?'utf-16be':'utf-16le';
+    const [value,extra]=new TextDecoder(enc).decode(raw.subarray(1)).split('\0').map(s=>s.trim());
+    if(!value)continue;
+    if(id==='TIT2')tags.title=value;
+    if(id==='TPE1')tags.artist=value;
+    if(id==='TALB')tags.album=value;
+    if(id==='TLEN'&&Number(value)>0&&Number.isFinite(Number(value)))tags.durationSec=Number(value)/1000;
+    if(id==='TXXX'&&extra){
+      const gain=Number.parseFloat(extra);
+      if(!Number.isFinite(gain)||Math.abs(gain)>60)continue;
+      if(value.toUpperCase()==='REPLAYGAIN_TRACK_GAIN')tags.trackGain=gain;
+      if(value.toUpperCase()==='REPLAYGAIN_ALBUM_GAIN')tags.albumGain=gain;
+    }
+  }
+  return {tags,cover};
 }

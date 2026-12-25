@@ -700,7 +700,9 @@ export async function downloadTrack(track: Track, options?: DownloadTrackOptions
 
     const artist = enriched.artists.map((a) => a.name).join(', ') || initialArtists;
     const scheme=localStorage.getItem('seyn.filename');
-    const fileName = scheme==='Title' ? enriched.title : scheme==='Album - Title' && enriched.album?.name ?
+    const tokens:Record<string,string>={artist,title:enriched.title,album:enriched.album?.name??'',track:String(enriched.index??'')};
+    const custom=scheme?.startsWith('custom:')?scheme.slice(7).replace(/\{(artist|title|album|track)\}/g,(_,key:string)=>tokens[key]??'').trim():'';
+    const fileName = custom ? custom : scheme==='Title' ? enriched.title : scheme==='Album - Title' && enriched.album?.name ?
       enriched.album.name+' - '+enriched.title : artist ? `${artist} - ${enriched.title}` : fallbackName;
     const plainLyrics = resolvedLyrics?.lines.length
       ? (resolvedLyrics.lrc ?? writeLrc(resolvedLyrics.lines))

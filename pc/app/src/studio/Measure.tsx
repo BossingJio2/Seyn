@@ -47,13 +47,14 @@ export function Measure(){
     finally{worker?.terminate();if(!signal.aborted)wait(false);}
   }
   return <div>
-    <h2>Integrated loudness</h2>
+    <h2>Loudness and music discovery</h2>
     <p>Analyze the current local file, up to 64 MB and 10 minutes in mono or stereo. Select LUFS above and enable DSP to match measured tracks. Unmeasured tracks stay unchanged.</p>
     <div className="ss-row">
-      <button disabled={busy||!meta||meta.sizeBytes>64000000||(meta.track.durationSec??0)>600} onClick={()=>void analyze()}>Measure track</button>
+      <button disabled={busy||!meta||meta.sizeBytes>64000000||(meta.track.durationSec??0)>600} onClick={()=>void analyze()}>Analyze track</button>
       <label>Target <select value={p.target} onChange={e=>set({target:Number(e.target.value)})}>{[-14,-16,-18,-23].map(v=><option key={v} value={v}>{v} LUFS</option>)}</select></label>
     </div>
     {reading&&<p>{reading.lufs.toFixed(1)} LUFS · {reading.peakDb.toFixed(1)} dBFS sample peak · {correction(reading,p.target).toFixed(1)} dB correction before EQ</p>}
+    {reading?.energy&&<p>Estimated {reading.bpm?reading.bpm+' BPM':'tempo unknown'} · Energy {reading.energy}/10 · {reading.mood}. Edit mood and energy in Library.</p>}
     <p role="status">{note}</p>
   </div>;
 }
