@@ -44,7 +44,10 @@ function FullScreenHost() {
     </Suspense>
   );
 }
+import {StudioBackground} from '@/studio/Displays';
+import {startPreferences} from '@/studio/preferences';
 export function AppShell() {
+  useEffect(startPreferences,[]);
   const navigate = useNavigate();
   useKeyboardShortcuts();
   useDiscordPresence();
@@ -140,7 +143,7 @@ export function AppShell() {
           style={{ WebkitAppRegion: 'drag' } as React.CSSProperties}
         />
       )}
-      <WindowControls />
+      <StudioBackground/><WindowControls />
       <div ref={canvasRef} className="relative min-h-0 overflow-hidden">
         <div
           ref={depthRef}

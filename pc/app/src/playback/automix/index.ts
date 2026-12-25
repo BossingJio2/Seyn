@@ -1,3 +1,4 @@
+import { installRack } from '@/studio/audio';
 import { AutoDJ, type AutomixHost, type AutoDJSnapshot } from './engine/autodj';
 import { Deck } from './engine/deck';
 import { LoopDeck } from './engine/loopDeck';
@@ -42,10 +43,11 @@ export function createAutomixGraph(
   host: (decks: Deck[]) => Omit<AutomixHost, 'ctx' | 'loopDecks'>,
   onUpdate?: (snap: AutoDJSnapshot) => void,
 ): AutomixGraph {
-  const ctx = new AudioContext({ latencyHint: 'playback' });
+  const frames=Number(localStorage.getItem('seyn.buffer'));
+  const ctx = new AudioContext({ latencyHint: [256,512,1024,2048].includes(frames)?frames/48000:'playback' });
   void ctx.resume();
   const master = new GainNode(ctx, { gain: 1 });
-  master.connect(ctx.destination);
+  installRack(ctx,master);
   const decks = audios.map((audio, n) => new Deck(n === 0 ? 'A' : 'B', ctx, audio, master));
   // the loop mix's stretch decks (AutoMix's own), built the first time a loop mix is prepared
   let loops: Promise<[LoopDeck, LoopDeck]> | null = null;

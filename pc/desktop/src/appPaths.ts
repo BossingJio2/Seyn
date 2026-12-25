@@ -1,12 +1,22 @@
 import { app } from 'electron';
-import { mkdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, mkdirSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 
 /** Dev builds (launched with --dev) get their own folder, so they never clobber a release install's data. */
 export const DEV = process.argv.includes('--dev');
 
+export const portable=process.argv.includes('--portable')||existsSync(join(dirname(app.getPath('exe')),'Seyn.portable'));
+const portableRoot=join(dirname(app.getPath('exe')),'Seyn-Data');
+if(portable){
+  const profile=join(portableRoot,'profile');
+  mkdirSync(profile,{recursive:true});
+  app.setPath('userData',profile);
+  app.setPath('sessionData',profile);
+}
+
 /** The app's own folder in the user's Music directory. */
 export function appRoot(): string {
+  if(portable)return portableRoot;
   return join(app.getPath('music'), DEV ? 'Seyn-Dev' : 'Seyn');
 }
 

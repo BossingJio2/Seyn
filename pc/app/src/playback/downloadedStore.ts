@@ -6,6 +6,8 @@ const DOWNLOADED_KEY = 'bitchord:downloaded-tracks';
 const DOWNLOADED_META_KEY = 'bitchord:downloaded-meta';
 
 export interface DownloadedTrackMeta {
+  originalTags?:Pick<Track,'title'|'artists'|'album'>;
+  trackGain?:number;albumGain?:number;
   track: Track;
   ext: string;
   sizeBytes: number;
@@ -142,7 +144,7 @@ export async function resolveLocalDownload(videoId: string): Promise<ResolvedLoc
   return {
     videoId,
     path: savedPath,
-    url: localDownloadUrlForPath(savedPath),
+    url: localDownloadUrlForPath((await desktop.linkedName?.(savedPath))??savedPath),
     ext: meta?.ext || extFromPath,
     meta,
   };

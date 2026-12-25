@@ -17,7 +17,7 @@ import {
   prepareExclusiveAddonPayload,
   releaseExclusiveSession,
   setActiveExclusivePlayhead,
-  startExclusiveForAddon,
+  startExclusiveForAddon, startExclusiveForLocal,
 } from '@/playback/exclusiveTransport';
 import { isLossless, summary } from '@/addons/format';
 import { mimeTypeFor, MEDIA_SCHEME, proxied } from '@/addons/media';
@@ -413,7 +413,7 @@ export class YouTubeEngine {
         this.checkCurrent(generation);
         if (local) {
           try {
-            return await this.playLocal(videoId, local, meta, startSec, autoplay, generation, started);
+            return await this.playLocal(videoId, local, meta, startSec, autoplay, generation, started, prefetch);
           } catch (error) {
             if (error instanceof SupersededError) throw error;
             this.clearLocalAudio();
@@ -1388,6 +1388,7 @@ export class YouTubeEngine {
     autoplay: boolean,
     generation: number,
     started: number,
+    prefetch: boolean,
   ): Promise<LoadedTrack> {
     if (this.player) {
       await this.player.unload();
@@ -1403,6 +1404,32 @@ export class YouTubeEngine {
     this.onYouTube = null;
 
     this.clearLocalAudio();
+    // Never claim the endpoint while preparing a background deck.
+    if (!prefetch && autoplay && await isExclusiveAudioRequested()) {
+      this.checkCurrent(generation);
+      const opened=await startExclusiveForLocal(local.path,startSec,true).catch(()=>null);
+      if(this.generation!==generation && opened?.ok)void releaseExclusiveSession();
+      this.checkCurrent(generation);
+      if(opened?.ok){
+        const info=opened.state;
+        const durationSec=info.durationSec||local.meta?.track.durationSec||meta?.durationSec||0;
+        this.exclusiveSession={
+          durationSec,currentTimeSec:startSec,syncedAtMs:performance.now(),paused:false,
+          clockFlowing:info.clockFlowing??true,hasFlowSignal:typeof info.clockFlowing==='boolean',
+          sampleRateHz:info.sourceSampleRateHz,bitDepth:info.sourceBitDepth,channels:info.sourceChannels
+        };
+        setActiveExclusivePlayhead(()=>this.exclusiveSession?this.currentTimeSec():null);
+        const art=local.meta?.track.thumbnail??meta?.artworkUrl;
+        return {
+          videoId,title:local.meta?.track.title||meta?.title||'',
+          author:local.meta?.track.artists.map(a=>a.name).join(', ')||meta?.artist||'',
+          durationSec,thumbnails:art?[{url:art,width:0,height:0}]:[],client:'Local Storage',addon:null,
+          format:[local.ext.toUpperCase(),info.sourceBitDepth+' bit',info.sourceSampleRateHz+' Hz'].join(' · '),
+          stream:{codec:local.ext.toUpperCase(),itag:null,bitrateKbps:null,sampleRateHz:info.sourceSampleRateHz,
+            channels:info.sourceChannels,bitDepth:info.sourceBitDepth,mode:'local'},loudnessDb:null
+        };
+      }
+    }
     this.localPlaying = true;
     const audio = this.audio;
     audio.muted = !autoplay;
@@ -1486,9 +1513,9 @@ export class YouTubeEngine {
         codec,
         itag: null,
         bitrateKbps,
-        sampleRateHz: codec === 'FLAC' || codec === 'ALAC' ? 44100 : null,
+        sampleRateHz: null,
         channels: 2,
-        bitDepth: codec === 'FLAC' || codec === 'ALAC' ? 16 : null,
+        bitDepth: null,
         mode: 'local',
       },
       loudnessDb: null,

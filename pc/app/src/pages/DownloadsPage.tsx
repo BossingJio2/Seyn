@@ -45,6 +45,7 @@ import {
   type DownloadedTrackMeta,
 } from '@/playback/download';
 import { LosslessWave } from '@/shell/QualityBadge';
+import {duplicates,playlist} from '@/studio/library';
 import { usePlayer } from '@/state/player';
 import { toast } from '@/state/toast';
 import { detailFooter, seeAllGrid } from './pageStyles';
@@ -465,6 +466,17 @@ export default function DownloadsPage() {
   const [selecting, setSelecting] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
   const [confirmClearAll, setConfirmClearAll] = useState(false);
+  const [filter,choose]=useState('All files');
+  type Rule={name:string,filter:string,query:string};
+  const [rules,updateRules]=useState<Rule[]>(()=>{
+    try{const saved=JSON.parse(localStorage.getItem('seyn.rules')||'[]');return Array.isArray(saved)?saved:[];}catch{return [];}
+  });
+  function saveRules(value:Rule[]){
+    try{localStorage.setItem('seyn.rules',JSON.stringify(value));updateRules(value);}
+    catch{alert('Could not save these rules.');}
+  }
+  const [ruleName,nameRule]=useState('');
+  const [info,report]=useState('');
   const [syncing, setSyncing] = useState(false);
   const [sortAnchor, setSortAnchor] = useState<HTMLElement | null>(null);
   const [moreAnchor, setMoreAnchor] = useState<HTMLElement | null>(null);
@@ -516,8 +528,12 @@ export default function DownloadsPage() {
             e.ext.toLowerCase().includes(normalizedQuery)
           );
         });
-    return sortDownloadedEntries(matching, sort);
-  }, [allEntries, normalizedQuery, sort]);
+    const rows=filter==='Possible duplicates'?duplicates(matching):
+      filter==='Missing art'?matching.filter(e=>!e.track.thumbnail):
+      filter==='Under 1 minute'?matching.filter(e=>(e.track.durationSec??0)>0&&e.track.durationSec!<60):
+      filter==='No lyrics'?matching.filter(e=>!e.lyricsExt):matching;
+    return sortDownloadedEntries(rows, sort);
+  }, [allEntries, normalizedQuery, sort,filter]);
 
   const filteredTracks = useMemo(() => filteredEntries.map((e) => e.track), [filteredEntries]);
   const albumGroups = useMemo(() => groupDownloadedAlbums(filteredEntries), [filteredEntries]);
@@ -801,6 +817,43 @@ export default function DownloadsPage() {
         )}
       </div>
 
+      {allEntries.length>0&&<div className="mx-(--body-gutter) my-3 flex flex-wrap items-center gap-4 text-secondary type-callout">
+        <details>
+          <summary>Smart playlists</summary>
+          <p>Save the current search and filter. Reopening a list includes new matches.</p>
+          <input aria-label="Playlist name" value={ruleName} maxLength={70} onChange={e=>nameRule(e.target.value)} placeholder="Name this list"/>
+          <button disabled={!ruleName.trim()} onClick={()=>{
+            const name=ruleName.trim();
+            if(rules.some(r=>r.name===name)&&!confirm('Replace this list?'))return;
+            saveRules([...rules.filter(r=>r.name!==name),{name,filter,query:normalizedQuery}]);nameRule('');
+          }}>Save rules</button>
+          {rules.map(r=><div key={r.name} className="flex gap-4"><button onClick={()=>{
+            setSearchQuery(r.query);setSearchOpen(!!r.query);choose(r.filter);
+          }}>{r.name} · {r.filter} {r.query}</button>
+          <button onClick={()=>saveRules(rules.filter(row=>row!==r))}>Remove list</button></div>)}
+        </details>
+        <select aria-label="Library filter" value={filter} onChange={e=>choose(e.target.value)}>
+          {['All files','Possible duplicates','Missing art','Under 1 minute','No lyrics'].map(n=><option className="text-black" key={n}>{n}</option>)}
+        </select>
+        <button disabled={!filteredEntries.length} onClick={()=>{
+          const data=['#EXTM3U',...filteredEntries.map(e=>e.path.replace(/[\r\n]/g,''))].join('\r\n');
+          const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'audio/x-mpegurl'}));
+          a.download='Seyn-library.m3u8';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000);
+        }}>Export filtered M3U8</button>
+        <label className="relative cursor-pointer overflow-hidden">Queue local M3U
+          <input type="file" className="absolute inset-0 opacity-0" accept=".m3u,.m3u8" onChange={async e=>{
+            const f=e.target.files?.[0];e.target.value='';
+            if(!f)return;
+            try{
+              if(f.size>2000000)return report('Choose a playlist under 2 MB.');
+              const matches=playlist(allEntries,await f.text());
+              if(matches.length)usePlayer.getState().addToQueue(matches.map(m=>m.track),DOWNLOADS_SOURCE);
+              report(matches.length+' local tracks matched. Only indexed files can be queued.');
+            }catch{report('Could not read playlist.');}
+          }}/>
+        </label>
+        <span role="status">{info}</span>
+      </div>}
       {/* Main Content */}
       {allEntries.length === 0 ? (
         <div className="mx-(--body-gutter) flex flex-col items-center justify-center rounded-artwork-lg bg-[linear-gradient(180deg,color-mix(in_srgb,var(--keyColor)_7%,var(--systemQuinary)),var(--systemQuinary))] px-6 py-16 text-center artwork-stroke">

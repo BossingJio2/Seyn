@@ -1,7 +1,7 @@
 // First: the `browser` global the extension's lib code expects.
 import { chromeUserAgent, EXTENSION_ORIGIN, extensionStorage, setTabsHost } from './browserShim';
 
-import { app, BrowserWindow, ipcMain, net, protocol, session } from 'electron';
+import { app, dialog, globalShortcut, BrowserWindow, ipcMain, net, protocol, session } from 'electron';
 import { existsSync, statSync } from 'node:fs';
 import { join, normalize, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -16,7 +16,7 @@ import { releaseMemoryWhileHidden } from './memory';
 import { attachTrayWindow, closeToTray, flushDesktopSettings, onSessionEnd, resolveTrayRpc, settingsNow, setUpTray, updateTrayPlayback } from './tray';
 import { setUpThumbar, type ThumbarController } from './thumbar';
 import { ensureAppFolders } from './appPaths';
-import { deleteDownload, downloadExists, findAnimatedArt, handleLocalAudioRequest, handleLocalThumbRequest, listDownloads, readDownloadCover, readLyrics, revealDownload, saveAnimatedArt, saveDownload, saveLyrics } from './downloads';
+import { linkedName, deleteDownload, downloadExists, findAnimatedArt, handleLocalAudioRequest, handleLocalThumbRequest, listDownloads, readDownloadCover, readLyrics, revealDownload, saveAnimatedArt, saveDownload, saveLyrics } from './downloads';
 import { configFlush, configGet, configSet } from './configStore';
 import { playbackFlush, playbackGet, playbackSaveNow, playbackSet } from './playbackStore';
 import { browserWindows, closeBrowserWindow, openBrowserWindow, openExternally, opensInApp } from './windows';
@@ -34,6 +34,8 @@ import {
   stopExclusivePlayback,
 } from './exclusiveAudio';
 import { serveConnect } from './connect/ipc';
+import {zoomTarget} from './zoom';
+import {display,watchLibrary} from './studioDisplay';
 import { serveUpdates } from './updates';
 
 
@@ -95,6 +97,8 @@ app.commandLine.appendSwitch('disable-background-timer-throttling');
 // minutes. Measured: 273 MB → 123 MB in the page's process.
 app.commandLine.appendSwitch('js-flags', '--expose-gc');
 
+app.commandLine.appendSwitch('disk-cache-size','2147483648');
+if(process.argv.includes('--software-rendering')||configGet().softwareRendering===true)app.disableHardwareAcceleration();
 if (!app.requestSingleInstanceLock()) app.quit();
 
 let mainWindow: BrowserWindow | null = null;
@@ -253,6 +257,7 @@ function serveBridge(): void {
 
 // ---- The window ------------------------------------------------------------------
 
+let startSmall=process.argv.includes('--seyn-minimized');
 function createMainWindow(): void {
   mainWindow = new BrowserWindow({
     width: 1280,
@@ -281,7 +286,19 @@ function createMainWindow(): void {
     },
   });
 
-  mainWindow.once('ready-to-show', () => mainWindow?.show());
+  if(process.platform==='win32'){
+    const content=mainWindow.webContents;
+    content.on('before-input-event',(event,input)=>{
+      const target=zoomTarget(input,content.getZoomFactor());
+      if(target===undefined)return;
+      event.preventDefault();
+      content.setZoomFactor(target);
+    });
+  }
+  mainWindow.once('ready-to-show', () => {
+    mainWindow?.show();
+    if (startSmall) { mainWindow?.minimize(); startSmall=false; }
+  });
   thumbar?.attach(mainWindow);
   attachTrayWindow(mainWindow);
 
@@ -345,6 +362,68 @@ app.on('second-instance', showMainWindow);
 
 /** The page's Settings → Desktop section (app/src/desktop.ts, through preload.ts). */
 async function serveDesktopSettings(): Promise<void> {
+  ipcMain.handle('seyn:display',(event,mode:unknown,data:unknown)=>fromPage(event)?display(mainWindow,mode,data):false);
+  ipcMain.on('seyn:monitor',(event,on:unknown)=>{if(fromPage(event))watchLibrary(mainWindow,on===true);});
+  ipcMain.handle('seyn:folders',async(event,action:unknown,target:unknown)=>{
+    if(!fromPage(event))throw Error('Unexpected window');
+    const {libraryFolders,modifyFolders}=await import('./folders');
+    if(action==='add'||action==='destination'){
+      const picked=await dialog.showOpenDialog({properties:['openDirectory'],title:action==='add'?'Index this folder without modifying originals':'Create a dedicated Seyn downloads folder here'});
+      if(!picked.canceled&&picked.filePaths[0])modifyFolders(action,picked.filePaths[0]);
+    }else if(action==='remove'&&typeof target==='string')modifyFolders('remove',target);
+    else if(action==='recursive'||action==='shallow')modifyFolders(action,'');
+    else if(action==='reset')modifyFolders('reset','');
+    return libraryFolders();
+  });
+  if (process.platform==='win32') {
+    const valid=(v:unknown):v is string[]=>Array.isArray(v)&&v.length===3&&new Set(v).size===3&&v.every(s=>typeof s==='string'&&/^(Ctrl\+Alt|Ctrl\+Shift|Alt\+Shift)\+(Space|Left|Right|Up|Down|[A-Z0-9])$/.test(s));
+    const saved=configGet().studioBindings;
+    let bindings=valid(saved)?saved:['Ctrl+Alt+Space','Ctrl+Alt+Left','Ctrl+Alt+Right'];
+    const actions=['togglePlay','previous','next'];
+    const registered:string[]=[];
+    const clearKeys=()=>{for(const key of registered.splice(0)) globalShortcut.unregister(key);};
+    const enableKeys=()=>{
+      clearKeys();
+      for(const [index,key] of bindings.entries()){
+        const action=actions[index];
+        if(!globalShortcut.register(key,()=>mainWindow?.webContents.send('bitchord-playback:tray-action',action))){
+          clearKeys();
+          return false;
+        }
+        registered.push(key);
+      }
+      return true;
+    };
+    if(configGet().studioKeys===true)enableKeys();
+    app.once('will-quit',clearKeys);
+    const args=['--seyn-minimized'];
+    const login=(small:boolean)=>app.getLoginItemSettings({args:small?args:[]}).openAtLogin;
+    ipcMain.handle('seyn:windows', (event,key:unknown,on:unknown)=>{
+      if(!fromPage(event))throw Error('Unexpected window');
+      if(key==='bindings'){
+        if(!valid(on))throw Error('Choose distinct keyboard shortcuts.');
+        const old=bindings,active=registered.length>0;
+        bindings=on;
+        if(active&&!enableKeys()){bindings=old;enableKeys();throw Error('Shortcut conflict.');}
+        configSet({studioBindings:on});
+      }
+      if(typeof on==='boolean'){
+        if(key==='keys'){
+          if(on&&!enableKeys())throw Error('A shortcut is already used by another app.');
+          if(!on)clearKeys();
+          configSet({studioKeys:on});
+        }
+        if(key==='login'||key==='small'){
+          const small=key==='small'?on:login(true);
+          app.setLoginItemSettings({openAtLogin:key==='login'?on:true,args:small?args:[]});
+        }
+        if(key==='software')configSet({softwareRendering:on});
+        if(key==='pin')mainWindow?.setAlwaysOnTop(on);
+      }
+      const small=login(true);
+      return {bindings,software:configGet().softwareRendering===true,small,login:small||login(false),keys:registered.length===bindings.length,pin:mainWindow?.isAlwaysOnTop()??false};
+    });
+  }
   const update = await setUpTray(() => mainWindow, createMainWindow);
   ipcMain.handle('bitchord-desktop:settings', (event) => (fromPage(event) ? settingsNow() : null));
   ipcMain.handle('bitchord-desktop:set-settings', (event, change: unknown) =>
@@ -406,6 +485,7 @@ app.whenReady().then(async () => {
   ipcMain.handle('bitchord-downloads:find-animated-art', (event, query: unknown) =>
     fromPage(event) ? findAnimatedArt(query) : null,
   );
+  ipcMain.handle('seyn:linked-name',(event,path:unknown)=>fromPage(event)?linkedName(path):null);
   ipcMain.handle('bitchord-downloads:exists', (event, path: unknown) => (fromPage(event) ? downloadExists(path) : false));
   ipcMain.handle('bitchord-downloads:list', (event) => (fromPage(event) ? listDownloads() : []));
   ipcMain.handle('bitchord-downloads:remove', (event, path: unknown) => (fromPage(event) ? deleteDownload(path) : false));
@@ -479,6 +559,7 @@ app.whenReady().then(async () => {
       if (!fromPage(event) || !options || typeof options !== 'object') return null;
       const opts = options as Record<string, unknown>;
       const desktopCfg = settingsNow();
+      if(typeof opts.path==='string'&&!downloadExists(opts.path))return null;
       return startExclusivePlayback({
         path: typeof opts.path === 'string' ? opts.path : undefined,
         url: typeof opts.url === 'string' ? opts.url : undefined,

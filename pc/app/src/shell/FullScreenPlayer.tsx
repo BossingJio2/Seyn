@@ -20,6 +20,8 @@ import { albumHref } from '@/components/music/links';
 import { MotionArtwork } from '@/components/music/MotionArtwork';
 import { VideoSurface } from '@/components/music/VideoSurface';
 import { useTrackMotion } from '@/data/apple/motionArt';
+import {usePrefs} from '@/studio/history';
+import '@/studio/skin.css';
 import { highestArtwork, sizedArtwork } from '@/lib/artwork';
 import { useDownloads } from '@/playback/downloadedStore';
 import { usePlayer } from '@/state/player';
@@ -364,6 +366,7 @@ export function FullScreenPlayer() {
   );
   const { pathname } = useLocation();
   const openedAt = useRef(pathname);
+  const skin = usePrefs(s=>s.skin);
   const playing = usePlayer((s) => s.status === 'playing' || s.status === 'buffering');
   const fullScreenPhase = useUi((s) => s.fullScreenPhase);
   const fullScreenTheme = useUi((s) => s.fullScreenTheme);
@@ -905,10 +908,15 @@ export function FullScreenPlayer() {
             <div ref={artFlyRef} className="origin-center">
               {/* Shrinks a touch while paused, as Apple's does. Beside a column, a music video plays here at 16:9. */}
               <div
+                data-seyn-skin={video ? undefined : skin}
+                data-title={nowPlaying.title}
+                data-playing={playing?'yes':'no'}
+                style={{animationPlayState:playing?'running':'paused'}}
                 className={`relative w-(--art) rounded-[10px] shadow-[0_8px_32px_#00000040] transition-[scale] duration-450 ease-[cubic-bezier(0.34,1.3,0.64,1)] motion-reduce:transition-none${
                   video ? ' aspect-video overflow-hidden bg-black' : ' aspect-square'
                 }${playing ? '' : ' scale-92'}`}
               >
+                {!video&&skin==='Cassette'&&<div className="seyn-reels" aria-hidden="true"><i/><i/></div>}
                 {nowPlaying.artworkUrl && (
                   <>
                     {blurReady && !isClosing && !video && (
@@ -943,7 +951,7 @@ export function FullScreenPlayer() {
                     />
                   </>
                 )}
-                {blurReady && !isClosing && !video && (
+                {skin==='Cover' && blurReady && !isClosing && !video && (
                   <DeferredMotionArtwork
                     videoId={nowPlaying.videoId}
                     title={nowPlaying.title}

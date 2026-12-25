@@ -1,3 +1,6 @@
+import {libraryFolders} from './folders';
+import {createHash} from 'node:crypto';
+import {realpathSync} from 'node:fs';
 import { shell } from 'electron';
 import { createReadStream, existsSync } from 'node:fs';
 import { readdir, readFile, stat, unlink, writeFile } from 'node:fs/promises';
@@ -45,11 +48,12 @@ export async function saveDownload(name: unknown, extension: unknown, bytes: unk
   if (typeof name !== 'string' || typeof extension !== 'string' || !(bytes instanceof Uint8Array)) return null;
   const ext = `.${extension.toLowerCase().replace(/[^a-z0-9]/g, '')}`;
   if (!AUDIO_EXTENSIONS.has(ext) || bytes.byteLength === 0 || bytes.byteLength > MAX_BYTES) return null;
-  const dir = songsDir();
+  const dir = libraryFolders().destination || songsDir();
   const base = cleanFileName(name);
   let path = join(dir, base + ext);
   for (let n = 2; existsSync(path); n++) path = join(dir, `${base} (${n})${ext}`);
-  await writeFile(path, bytes);
+  await writeFile(path, bytes,{flag:'wx'});
+  if(dir!==songsDir())register(path);
   return path;
 }
 
@@ -115,10 +119,11 @@ export function revealDownload(path: unknown): boolean {
 /** Whether [path] still points to an existing downloaded song inside `BitChord/songs`. */
 export function downloadExists(path: unknown): boolean {
   if (typeof path !== 'string') return false;
-  return isInside(songsDir(), normalize(path), AUDIO_EXTENSIONS);
+  return isInside(songsDir(), normalize(path), AUDIO_EXTENSIONS)||!!external(path);
 }
 
 export interface ListedDownloadFile {
+  trackGain?:number;albumGain?:number;
   path: string;
   fileName: string;
   stem: string;
@@ -188,6 +193,10 @@ async function resolveLocalDirFile(
 
 /** Validates and resolves a downloaded audio file inside `BitChord/songs` for streaming playback. */
 export function resolveLocalAudioFile(fileName: unknown): Promise<ResolvedLocalAudio | null> {
+  if(typeof fileName==='string'){
+    const path=external(fileName);
+    if(path)return resolveLocalDirFile(join(path,'..'),AUDIO_EXTENSIONS,AUDIO_MIME_BY_EXT,basename(path));
+  }
   return resolveLocalDirFile(songsDir(), AUDIO_EXTENSIONS, AUDIO_MIME_BY_EXT, fileName);
 }
 
@@ -426,6 +435,8 @@ export async function findAnimatedArt(query: unknown): Promise<FoundAnimatedArt 
 /** Reads embedded cover art for a file inside `BitChord/songs`, guarding against path traversal. */
 export async function readDownloadCover(fileName: unknown): Promise<EmbeddedCover | null> {
   if (typeof fileName !== 'string' || !fileName || basename(fileName) !== fileName) return null;
+  const linked=external(fileName);
+  if(linked)return readEmbeddedCover(linked);
   const songs = songsDir();
   const target = normalize(join(songs, fileName));
   if (!isInside(songs, target, AUDIO_EXTENSIONS)) return null;
@@ -464,6 +475,7 @@ export async function listDownloads(): Promise<ListedDownloadFile[]> {
         mtimeMs: info.mtimeMs,
         lyricsExt,
         animatedArtExt,
+        trackGain:tags.trackGain, albumGain:tags.albumGain,
         title: tags.title,
         artist: tags.artist,
         album: tags.album,
@@ -473,6 +485,29 @@ export async function listDownloads(): Promise<ListedDownloadFile[]> {
       };
     }),
   );
+  const seen=new Set(results.map(item=>item?.path));
+  const folders=roots(),visited=new Set<string>();
+  for(const root of folders){
+    if(visited.has(root))continue;
+    visited.add(root);
+    try{if(realpathSync(root)!==root)continue;}catch{continue;}
+    const files=await readdir(root,{withFileTypes:true}).catch(()=>[]);
+    for(const item of files){
+      const path=join(root,item.name);
+      if(item.isDirectory()&&!item.isSymbolicLink()&&libraryFolders().recursive){folders.push(path);continue;}
+      if(!item.isFile()||seen.has(path)||!AUDIO_EXTENSIONS.has(extname(path).toLowerCase()))continue;
+      seen.add(path);
+      const name=register(path);
+      if(!external(name))continue;
+      try{
+        const info=await stat(path);
+        const tags=await readMediaTags(path);
+        results.push({...tags,path,fileName:name,stem:basename(path,extname(path)),ext:extname(path).slice(1).toLowerCase(),
+          sizeBytes:info.size,mtimeMs:info.mtimeMs,lyricsExt:null,animatedArtExt:null,
+          coverUrl:tags.hasCover?'bitchord-cover://track/'+encodeURIComponent(name):null});
+      }catch{/* A disconnected device must not break the rest of the scan. */}
+    }
+  }
   return results.filter((item): item is ListedDownloadFile => item !== null).sort((a, b) => b.mtimeMs - a.mtimeMs);
 }
 
@@ -531,4 +566,31 @@ export async function deleteDownload(path: unknown): Promise<boolean> {
     }
   }
   return true;
+}
+
+
+// The renderer gets opaque names for extra directories. They are read-only,
+// excluded from managed-folder deletion and checked again on every open.
+const links=new Map<string,string>();
+function roots(){
+  const {roots,destination}=libraryFolders();
+  return Array.from(new Set(destination?[...roots,destination]:roots));
+}
+function register(path:string){
+  const name='linked-'+createHash('sha256').update(path).digest('hex')+extname(path);
+  links.set(name,path);return name;
+}
+function external(key:string){
+  const path=links.get(key)??key;
+  try{
+    if(!AUDIO_EXTENSIONS.has(extname(path).toLowerCase())||!roots().some(root=>{
+      const rel=relative(root,path);
+      return !!rel&&!isAbsolute(rel)&&rel!=='..'&&!rel.startsWith('..'+sep)&&(libraryFolders().recursive||!rel.includes(sep));
+    }))return null;
+    return realpathSync(path)===path?path:null;
+  }catch{return null;}
+}
+export function linkedName(path:unknown){
+  if(typeof path!=='string')return null;
+  return external(path)?register(path):null;
 }

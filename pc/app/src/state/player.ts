@@ -4,6 +4,8 @@ import type { Track } from '@/data/music/types';
 import { extensionQueryKey } from '@/extension/useExtension';
 import { artworkAtPixels } from '@/lib/artwork';
 import { queryClient } from '@/lib/queryClient';
+import {useMeter,useTone} from '@/studio/audio';
+import {recordTime,tuneStation,usePrefs,useReplay} from '@/studio/history';
 import { extendStation } from '@/playback/queue/builder';
 import {
   applyJump,
@@ -647,7 +649,7 @@ function syncAutomix() {
   automixDeferred = false;
   // A party never mixes, as on the phone (CrossfadeController.mixingHeld): every
   // member would start the next track at a moment of their own.
-  if (!automix || inParty() || decks?.[active]?.engine.isExclusiveActive()) {
+  if (!automix || inParty() || getCachedDesktopSettings()?.bitPerfectAudio || decks?.[active]?.engine.isExclusiveActive()) {
     graph?.dj.stop();
     return;
   }
@@ -941,7 +943,7 @@ export const usePlayer = create<PlayerState>()((set, get) => ({
       if (myRadioToken !== radioToken || !now.radioActive || now.queue[now.index]?.track.videoId !== track.videoId) return;
       const extra = extendStation(
         now.queue.map((e) => e.track),
-        candidates,
+        tuneStation(now.queue.map(e=>e.track),candidates),
         RADIO_LENGTH,
         seedIsVideo && !musicOnlyActive(),
       );
@@ -1054,6 +1056,11 @@ export const usePlayer = create<PlayerState>()((set, get) => ({
     set((s) => ({ nextPulse: s.nextPulse + 1 }));
     const r = remote();
     if (r) return r.next();
+    const prefs=usePrefs.getState(),song=get().nowPlaying;
+    if(song&&prefs.record&&!prefs.privateMode&&get().status==='playing'&&(getPlayhead()?.sec??Infinity)<30){
+      flushListening();
+      useReplay.setState(({rows})=>({rows:rows.map((row,i)=>!i&&row.id===song.videoId?{...row,skips:(row.skips??0)+1}:row)}));
+    }
     void advance(false).then(intent);
   },
 
@@ -1500,6 +1507,7 @@ function currentPrefetchTarget() {
 
 function scheduleNextPrefetch() {
   clearPrefetchTimer();
+  if(getCachedDesktopSettings()?.bitPerfectAudio)return;
   const target = currentPrefetchTarget();
   if (!target || !decks || (!extensionReady() && !hasLocalDownload(target.entry.track.videoId))) return;
   if (nextPrefetch?.videoId === target.entry.track.videoId) return;
@@ -1681,7 +1689,7 @@ function refillAutoplay(force = false, anySeed = false): Promise<void> {
       const current = usePlayer.getState();
       const extra = extendStation(
         current.queue.map((e) => e.track),
-        candidates,
+        tuneStation(current.queue.map(e=>e.track),candidates),
         needed,
         // Music-only stations stay on catalogue cuts even when a video seeded them.
         seedIsVideo && !musicOnlyActive(),
@@ -1768,6 +1776,7 @@ function cancelCrossfade() {
 
 /** Called as the track in front plays: within the crossfade length of its end, start the next one underneath. */
 function maybeCrossfade() {
+  if(getCachedDesktopSettings()?.bitPerfectAudio)return;
   const state = usePlayer.getState();
   if (!decks || fade || stopAfterTrack || state.automix || !state.crossfadeSec || state.status !== 'playing') return;
   // Karaoke cuts the front deck only, so tracks change with a straight cut while it is on.
@@ -2297,7 +2306,10 @@ function bindElement(deck: Deck, n: number) {
     if (prefetching && !prefetching.startPlay) return;
     if (usePlayer.getState().status === 'error' && status !== 'playing') return;
     usePlayer.setState({ status });
-    if (status === 'playing') syncAutomix();
+    if (status === 'playing') {
+      syncAutomix();
+      if(useTone.getState().enabled||(usePrefs.getState().reactive&&usePrefs.getState().theme==='Atmosphere'&&!usePrefs.getState().game)) armStudio();
+    }
   };
   element.addEventListener('playing', () => {
     set('playing');
@@ -2647,3 +2659,39 @@ usePlayer.subscribe((state, before) => {
   if (karaokeSong === null) karaokeSong = song;
   else if (song !== null && song !== karaokeSong) useKaraoke.setState({ on: false });
 });
+
+
+// Studio shares AutoMix's context so a media element is never routed twice.
+export function armStudio() {
+  if(!decks || decks[active]?.engine.isExclusiveActive() || usePlayer.getState().status!=='playing')return;
+  void ensureAutomix().then(g=>g?.ctx.resume()).catch(()=>{
+    useMeter.setState({error:'Cannot start the audio rack. Check the output device.'});
+  });
+}
+useTone.subscribe((t,last)=>{if(t.enabled&&!last.enabled)armStudio();});
+
+let replayClock:ReturnType<typeof setInterval>|undefined;
+let stamp=0, newListen=false;
+let lastTrack="";
+let listening:NowPlaying|null=null;
+function flushListening(){
+  const now=performance.now();
+  if(listening)recordTime(listening,Math.min(30,(now-stamp)/1000),newListen);
+  newListen=false;
+  stamp=now;
+}
+function refreshListening(){
+  const {record,privateMode}=usePrefs.getState();
+  const s=usePlayer.getState();
+  const next=record&&!privateMode&&s.status==='playing'?s.nowPlaying:null;
+  if(next?.videoId===listening?.videoId)return;
+  flushListening();
+  listening=next;
+  newListen=!!next && next.videoId!==lastTrack;
+  if(next)lastTrack=next.videoId;
+  clearInterval(replayClock);
+  if(next)replayClock=setInterval(flushListening,15000);
+}
+usePlayer.subscribe(refreshListening);
+usePrefs.subscribe(refreshListening);
+if(typeof window!=='undefined') window.addEventListener('pagehide',flushListening);

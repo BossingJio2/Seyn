@@ -1,0 +1,102 @@
+name: Seyn Studio Windows preview
+on:
+  push:
+    branches: [seyn-windows-audio]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: studio-preview-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: pc
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: pc/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: pc/pnpm-lock.yaml
+      - name: Test Studio math and library filters
+        run: node --experimental-strip-types --test tests/studio.test.mjs
+      - name: Install locked desktop dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Generate original Seyn Windows icons
+        run: pnpm --filter @bitchord/desktop icon
+      - name: Typecheck desktop and renderer
+        run: |
+          pnpm --filter @bitchord/desktop typecheck
+          pnpm --filter @bitchord/app typecheck
+      - name: Prepare native audio build
+        run: npx --yes node-gyp install
+      - name: Build native desktop player
+        env:
+          VITE_PARTY_SERVER_URL: ${{ vars.SEYN_PARTY_SERVER_URL || 'https://party.example.com' }}
+          BITCHORD_ADDON_AUTH_URL: ${{ vars.SEYN_ADDON_AUTH_URL }}
+        run: pnpm --filter @bitchord/desktop build:app
+      - name: Verify WASAPI engine
+        run: test -f desktop/out/wasapi_exclusive.node
+      - name: Exercise Studio navigation, zoom, appearance and floating windows
+        working-directory: pc/desktop
+        run: pnpm exec electron ../tests/studio-window.cjs
+      - name: Package independent Windows installer
+        working-directory: pc/desktop
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: pnpm exec electron-builder --win nsis --x64 --publish never
+      - name: Verify installer and checksum
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          files=(desktop/release/Seyn-*-win-x64.exe)
+          test "${#files[@]}" -eq 1
+          mkdir -p artifacts
+          cp "${files[0]}" artifacts/Seyn-PC-Setup-x64.exe
+          cd artifacts
+          sha256sum Seyn-PC-Setup-x64.exe > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Seyn-Audio-Preview-x64
+          path: pc/artifacts/
+          if-no-files-found: error
+      - name: Validate packaged WASAPI and prepare standalone copy
+        run: |
+          cd desktop/release/win-unpacked
+          test -f Seyn.exe
+          test -f resources/app.asar.unpacked/out/wasapi_exclusive.node
+          echo "Keep this file here to store your profile under Seyn-Data." > Seyn.portable
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Seyn-Portable-x64
+          path: pc/desktop/release/win-unpacked/
+          if-no-files-found: error
+      - name: Launch packaged portable application on Windows
+        shell: pwsh
+        working-directory: pc/desktop/release/win-unpacked
+        run: |
+          $process = Start-Process -FilePath .\Seyn.exe -PassThru
+          try {
+            for ($attempt=0; $attempt -lt 45; $attempt++) {
+              Start-Sleep -Seconds 1
+              $process.Refresh()
+              if ($process.HasExited) { throw "Seyn exited during startup" }
+              if ($process.MainWindowHandle -ne 0 -and (Test-Path .\Seyn-Data\profile)) {
+                Write-Output "Seyn opened a Windows desktop window and created its portable profile"
+                exit 0
+              }
+            }
+            throw "Windows application did not open its main window"
+          } finally {
+            if (!$process.HasExited) { Stop-Process -Id $process.Id -Force }
+          }
