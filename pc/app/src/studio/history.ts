@@ -4,7 +4,8 @@ import {distribute} from './model';
 import type {Track} from '@/data/music/types';
 import type {Candidate} from '@/playback/queue/builder';
 type Entry={id:string,title:string,artist:string,day:string,seconds:number,quality?:string,plays?:number};
-const defaults={gainMode:"Off",oled:false,accent:'',font:'',compact:false,blur:14,atmosphere:false,focus:false,game:false,midnight:false,watch:false,autoDevice:false,pauseDisconnect:false,hideNew:false,home:[] as string[],template:'Artist - Title',noBlur:false,record:false,gap:0,discovery:0,skin:'Cover',fps:30,privateMode:false};
+import type {Reading} from './loudness';
+const defaults={target:-16,readings:{} as Record<string,Reading>,gainMode:"Off",oled:false,accent:'',font:'',compact:false,blur:14,atmosphere:false,focus:false,game:false,midnight:false,watch:false,autoDevice:false,pauseDisconnect:false,hideNew:false,home:[] as string[],template:'Artist - Title',noBlur:false,record:false,gap:0,discovery:0,skin:'Cover',fps:30,privateMode:false};
 function read<T>(key:string,fallback:T):T {
   try {return JSON.parse(localStorage.getItem('seyn.'+key) || 'null')??fallback;}
   catch {return fallback;}

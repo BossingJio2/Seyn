@@ -4,6 +4,7 @@ import {usePlayer,armStudio} from '@/state/player';
 import {useTone,useMeter,save} from './audio';
 import {flat,frequencies,headroom,validate,type Tone} from './model';
 import {usePrefs,useReplay} from './history';
+import {Measure} from './Measure';
 import {Meter} from './Meter';
 import './studio.css';
 import {Link} from 'react-router';
@@ -55,9 +56,9 @@ function Rack(){
     <div className="ss-grid">{range('exciter','Harmonic exciter',0,100,'%')}{range('surround','Virtual surround',0,100,'%')}{range('reduction','Vocal reduction',0,100,'%')}</div>
     <p>Vocal reduction lowers all centered sounds, including bass and drums. Full reduction silences mono tracks.</p>
     <h2>Level matching</h2>
-    <label>ReplayGain <select value={gainMode} onChange={e=>usePrefs.setState({gainMode:e.target.value})}>
-      {['Off','Track','Album','Source'].map(v=><option key={v}>{v}</option>)}</select></label>
-    <p>Track and Album read scanned FLAC gain tags. Source attenuates tracks with positive loudness metadata. Missing tags leave gain unchanged.</p>
+    <label>Normalization <select value={gainMode} onChange={e=>usePrefs.setState({gainMode:e.target.value})}>
+      {['Off','Track','Album','Source','LUFS'].map(v=><option key={v}>{v}</option>)}</select></label>
+    <p>Track and Album read scanned FLAC gain tags. Source attenuates tracks with positive loudness metadata. Missing tags leave gain unchanged.</p><Measure/>
     <h2>Parametric EQ</h2><div className="ss-grid">{range('center','Frequency',30,16000,' Hz',10)}{range('boost','Gain')}{range('q','Q',0.1,12,'',0.1)}</div>
     {toggle('compressor','Compressor')}
     {t.compressor&&<div className="ss-grid">{range('threshold','Threshold',-60,0)}{range('ratio','Ratio',1,20,':1')}</div>}

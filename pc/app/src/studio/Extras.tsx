@@ -1,7 +1,7 @@
 import {useState,useEffect} from 'react';
 import {Link} from 'react-router';
 import {usePlayer} from '@/state/player';
-import {useDownloads} from '@/playback/downloadedStore';
+import {persistDownloadedMeta,useDownloads} from '@/playback/downloadedStore';
 import {usePrefs,useReplay} from './history';
 import {desktop} from '@/desktop';
 import {remember} from './preferences';
@@ -77,7 +77,7 @@ export function LibraryMix(){
   }
   const [result,show]=useState<Track[]>([]);
   useEffect(()=>show([]),[mode,mood,local,notes,p.privateMode]);
-  return <><Folders/><section><h2>Seyn Letters · {now?.title||'Play a track first'}</h2>
+  return <><Folders/>{now&&meta[now.videoId]&&<TagEditor key={now.videoId} track={meta[now.videoId]!.track}/>}<section><h2>Seyn Letters · {now?.title||'Play a track first'}</h2>
     {now&&<><textarea rows={3} style={{width:'100%',padding:8,border:'1px solid #8886'}} placeholder="A private note for this song" value={current.note} onChange={e=>patch({note:e.target.value})}/>
     <div className="ss-row"><select aria-label="Song mood" value={current.mood} onChange={e=>patch({mood:e.target.value})}>{['','Calm','Happy','Focus','Melancholy','Workout'].map(m=><option key={m} value={m}>{m||'Choose mood'}</option>)}</select>
     <label>Energy {current.energy}<input type="range" min={1} max={10} value={current.energy} onChange={e=>patch({energy:e.target.valueAsNumber})}/></label></div></>}
@@ -116,4 +116,28 @@ function Folders(){
     <div className="ss-row"><button onClick={()=>void request('destination')}>Choose destination</button>
       {dirs.destination&&<button onClick={()=>void request('reset')}>Restore default</button>}</div>
     <p role="status">{message}</p></section>;
+}
+function TagEditor({track}:{track:Track}){
+  const [title,name]=useState(track.title),[artist,by]=useState(track.artists.map(a=>a.name).join(', '));
+  const [album,onAlbum]=useState(track.album?.name??''),[notice,say]=useState('');
+  function commit(reset:boolean){
+    const id=track.videoId,all=useDownloads.getState().meta,old=all[id];
+    if(!old)return;
+    const original=old.originalTags??{title:track.title,artists:track.artists,album:track.album};
+    const values=reset?original:{title:title.trim(),artists:artist.split(',').map(s=>s.trim()).filter(Boolean).map(name=>({name,id:null})),
+      album:album.trim()?{id:null,name:album.trim()}:null};
+    const meta={...all,[id]:{...old,track:{...old.track,...values},originalTags:reset?undefined:original}};
+    persistDownloadedMeta(meta);useDownloads.setState({meta});
+    name(values.title);by(values.artists.map(a=>a.name).join(', '));onAlbum(values.album?.name??'');
+    say('Updated in Downloads. Queue the song again to see changes in the player.');
+  }
+  return <section><h2>Local metadata</h2><p>Edits affect the Seyn library only. Original files are unchanged.</p>
+    <div className="ss-grid">
+      <label>Title <input maxLength={250} value={title} onChange={e=>name(e.target.value)}/></label>
+      <label>Artists separated by commas <input maxLength={500} value={artist} onChange={e=>by(e.target.value)}/></label>
+      <label>Album <input maxLength={250} value={album} onChange={e=>onAlbum(e.target.value)}/></label>
+    </div>
+    <div className="ss-row"><button disabled={!title.trim()} onClick={()=>commit(false)}>Save metadata</button>
+    <button onClick={()=>commit(true)}>Restore original</button></div><p role="status">{notice}</p>
+  </section>;
 }

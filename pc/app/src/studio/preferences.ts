@@ -5,6 +5,7 @@ import {validate,type Tone} from './model';
 import {desktop} from '@/desktop';
 import {usePlayer} from '@/state/player';
 import './skin.css';
+import {correction} from './loudness';
 
 type Profile={tone:Tone,volume:number};
 function profiles():Record<string,Profile>{
@@ -27,7 +28,8 @@ export function startPreferences(){
   function level(){
     const t=usePlayer.getState().nowPlaying,p=usePrefs.getState();
     const item=t?useDownloads.getState().meta[t.videoId]:undefined;
-    normalize(p.gainMode==='Album'?item?.albumGain??item?.trackGain??0:
+    const reading=t&&item?p.readings[[t.videoId,item.sizeBytes,item.downloadedAt].join(':')]:undefined;
+    normalize(p.gainMode==='LUFS'&&reading?correction(reading,p.target):p.gainMode==='Album'?item?.albumGain??item?.trackGain??0:
       p.gainMode==='Track'?item?.trackGain??0:p.gainMode==='Source'?-Math.max(0,t?.loudnessDb??0):0);
   }
   const stopLevel=usePlayer.subscribe((s,last)=>{if(s.nowPlaying!==last.nowPlaying)level();});

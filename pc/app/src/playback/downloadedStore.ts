@@ -6,6 +6,7 @@ const DOWNLOADED_KEY = 'bitchord:downloaded-tracks';
 const DOWNLOADED_META_KEY = 'bitchord:downloaded-meta';
 
 export interface DownloadedTrackMeta {
+  originalTags?:Pick<Track,'title'|'artists'|'album'>;
   trackGain?:number;albumGain?:number;
   track: Track;
   ext: string;

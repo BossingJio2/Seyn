@@ -240,9 +240,14 @@ export async function syncDownloadsWithDisk(): Promise<void> {
       index: existing?.track?.index ?? null,
       plays: existing?.track?.plays ?? null,
     };
+    if(existing?.originalTags){
+      track.title=existing.track.title;
+      track.artists=existing.track.artists;
+      track.album=existing.track.album;
+    }
     nextDownloaded[knownId] = file.path;
     nextMeta[knownId] = {
-      trackGain:file.trackGain,albumGain:file.albumGain,
+      originalTags:existing?.originalTags,trackGain:file.trackGain,albumGain:file.albumGain,
       track,
       ext: file.ext,
       sizeBytes: file.sizeBytes,

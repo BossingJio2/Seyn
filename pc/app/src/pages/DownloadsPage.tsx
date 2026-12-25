@@ -467,6 +467,15 @@ export default function DownloadsPage() {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
   const [confirmClearAll, setConfirmClearAll] = useState(false);
   const [filter,choose]=useState('All files');
+  type Rule={name:string,filter:string,query:string};
+  const [rules,updateRules]=useState<Rule[]>(()=>{
+    try{const saved=JSON.parse(localStorage.getItem('seyn.rules')||'[]');return Array.isArray(saved)?saved:[];}catch{return [];}
+  });
+  function saveRules(value:Rule[]){
+    try{localStorage.setItem('seyn.rules',JSON.stringify(value));updateRules(value);}
+    catch{alert('Could not save these rules.');}
+  }
+  const [ruleName,nameRule]=useState('');
   const [info,report]=useState('');
   const [syncing, setSyncing] = useState(false);
   const [sortAnchor, setSortAnchor] = useState<HTMLElement | null>(null);
@@ -809,6 +818,20 @@ export default function DownloadsPage() {
       </div>
 
       {allEntries.length>0&&<div className="mx-(--body-gutter) my-3 flex flex-wrap items-center gap-4 text-secondary type-callout">
+        <details>
+          <summary>Smart playlists</summary>
+          <p>Save the current search and filter. Reopening a list includes new matches.</p>
+          <input aria-label="Playlist name" value={ruleName} maxLength={70} onChange={e=>nameRule(e.target.value)} placeholder="Name this list"/>
+          <button disabled={!ruleName.trim()} onClick={()=>{
+            const name=ruleName.trim();
+            if(rules.some(r=>r.name===name)&&!confirm('Replace this list?'))return;
+            saveRules([...rules.filter(r=>r.name!==name),{name,filter,query:normalizedQuery}]);nameRule('');
+          }}>Save rules</button>
+          {rules.map(r=><div key={r.name} className="flex gap-4"><button onClick={()=>{
+            setSearchQuery(r.query);setSearchOpen(!!r.query);choose(r.filter);
+          }}>{r.name} · {r.filter} {r.query}</button>
+          <button onClick={()=>saveRules(rules.filter(row=>row!==r))}>Remove list</button></div>)}
+        </details>
         <select aria-label="Library filter" value={filter} onChange={e=>choose(e.target.value)}>
           {['All files','Possible duplicates','Missing art','Under 1 minute','No lyrics'].map(n=><option className="text-black" key={n}>{n}</option>)}
         </select>
